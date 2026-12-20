@@ -12,5 +12,10 @@ export_presets.cfg
 # Plugins éditeur locaux (non versionnés)
 /addons/
 
-# Éditeurs / outils
-.vscode/launch.json
+# Éditeurs
+.vscode/
+
+# Serveur (environnement virtuel et base locale)
+server/.venv
+server/data
+__pycache__/
