@@ -15,7 +15,5 @@ export_presets.cfg
 # Éditeurs
 .vscode/
 
-# Serveur (environnement virtuel et base locale)
-server/.venv
-server/data
-__pycache__/
+# Serveur : dépôt Git séparé
+/server/
