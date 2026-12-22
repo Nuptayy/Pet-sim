@@ -272,14 +272,20 @@ func get_index_completion() -> float:
 				found += int(discovered_pets.has(pet_in_egg.name))
 	return 0.0 if total == 0 else 100.0 * found / total
 
-# 🔹 Compte les œufs finis {done, total}, dans un type ou dans tous. Un œuf est fini dans un type quand sa récompense est débloquée.
+# 🔹 Indique si un œuf est fini dans un type : tous ses pets non secrets sont découverts, qu'il ait une récompense ou non.
+# Une récompense débloquée le reste, même si l'œuf reçoit un nouveau pet plus tard.
+func is_egg_finished(egg_def: Dictionary, type_name: String) -> bool:
+	if get_index_status(egg_def.name, type_name) != "not_completed":
+		return true
+	return egg_def.pets.all(func(pet): return pet.name in egg_def.secret_pets or is_discovered(pet.name, type_name))
+
+# 🔹 Compte les œufs finis {done, total} dans des types. Chaque œuf compte une fois par type, même sans récompense.
 func get_finished_eggs(type_names: Array) -> Dictionary:
 	var count = {"done": 0, "total": 0}
 	for egg_def in GameConfig.egg_definitions:
-		for type_name in egg_def.rewards:
-			if type_name in type_names:
-				count.total += 1
-				count.done += int(get_index_status(egg_def.name, type_name) != "not_completed")
+		for type_name in type_names:
+			count.total += 1
+			count.done += int(is_egg_finished(egg_def, type_name))
 	return count
 
 

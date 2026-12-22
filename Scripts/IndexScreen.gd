@@ -85,9 +85,9 @@ func _on_tab_shown():
 	_opened_types[type_name] = true
 	var all_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
 	var eggs_in_type = DataManager.get_finished_eggs([type_name])
-	%FinishedEggsLabel.text = "Œufs finis : %d / %d" % [all_eggs.done, all_eggs.total]
-	if eggs_in_type.total > 0:
-		%FinishedEggsLabel.text += "   (%s : %d / %d)" % [type_name, eggs_in_type.done, eggs_in_type.total]
+	%FinishedEggsLabel.text = "Œufs finis : %d / %d   (%s : %d / %d)" % [
+		all_eggs.done, all_eggs.total, type_name, eggs_in_type.done, eggs_in_type.total
+	]
 
 # 🔹 Retire le badge d'un pet survolé, et le « ! » de l'onglet si c'était le dernier.
 func _on_new_slot_hovered(type_name: String, pet_name: String):
@@ -176,12 +176,10 @@ func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, ty
 			slot.set_new_badge(true)
 			slot.mouse_entered.connect(_on_new_slot_hovered.bind(type_name, pet_name))
 			_new_slots.get_or_add(type_name, {})[pet_name] = slot
-	if not egg_def.rewards.has(type_name):
-		return
 	var right_vbox = VBoxContainer.new()
 	right_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	main_hbox.add_child(right_vbox)
 	var reward_panel = INDEX_REWARD_PANEL_SCENE.instantiate()
 	right_vbox.add_child(reward_panel)
-	reward_panel.setup(egg_def.name, type_name, shows_secret)
+	reward_panel.setup(egg_def, type_name, shows_secret)
 	reward_panel.claim_requested.connect(_on_claim_reward_requested)
