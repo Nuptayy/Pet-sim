@@ -18,9 +18,12 @@ const DISPLAY_MODES = [
 @onready var vsync_checkbox: CheckBox = %VsyncCheckbox
 @onready var fps_limit_button: OptionButton = %FpsLimitButton
 @onready var confirm_delete_checkbox: CheckBox = %ConfirmDeleteCheckbox
+@onready var luck_slider: HSlider = %LuckSlider
+@onready var luck_timer: Timer = %LuckTimer
 
 # --- État ---
 var _is_loading_settings = false # Verrou pour éviter les signaux au chargement
+var _luck_requests: int = 0
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -35,12 +38,20 @@ func _ready():
 	_connect_signals()
 	visibility_changed.connect(_on_visibility_changed)
 
+# 🔹 Fermer le jeu envoie aussi un réglage de luck en attente, tant que la requête peut encore partir.
+func _notification(what: int):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and not luck_timer.is_stopped():
+		_send_luck()
+
+
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
-# 🔹 Charge l'état actuel des paramètres lorsque le menu devient visible.
+# 🔹 Charge l'état actuel des paramètres lorsque le menu devient visible, et envoie un réglage de luck en attente quand il se ferme.
 func _on_visibility_changed():
-	if visible:
+	if is_visible_in_tree():
 		_load_and_display_settings()
+	elif not luck_timer.is_stopped():
+		_send_luck()
 
 # 🔹 Change le mode d'affichage sur l'écran où se trouve le jeu, après avoir retenu la taille de la fenêtre actuelle.
 func _on_display_mode_changed(index: int):
@@ -78,6 +89,21 @@ func _on_confirm_delete_toggled(is_on: bool):
 	if _is_loading_settings: return
 	SaveManager.update_setting("gameplay/confirm_delete", is_on)
 
+# 🔹 Montre la luck choisie pendant que le slider bouge. Elle est envoyée au serveur une fois qu'il s'arrête.
+func _on_luck_changed(percent: float):
+	_show_luck_value(int(percent))
+	if not _is_loading_settings:
+		luck_timer.start()
+
+# 🔹 Envoie la luck choisie au serveur, puis montre celle qu'il a gardée (l'ancienne s'il a refusé), sauf si le joueur en choisit déjà une autre.
+func _send_luck():
+	luck_timer.stop()
+	_luck_requests += 1
+	await Backend.set_luck_percent(int(luck_slider.value))
+	_luck_requests -= 1
+	if _luck_requests == 0 and luck_timer.is_stopped():
+		_show_used_luck()
+
 
 # --- Méthodes Internes ---
 
@@ -101,6 +127,8 @@ func _connect_signals():
 	vsync_checkbox.toggled.connect(_on_vsync_toggled)
 	fps_limit_button.item_selected.connect(_on_fps_limit_changed)
 	confirm_delete_checkbox.toggled.connect(_on_confirm_delete_toggled)
+	luck_slider.value_changed.connect(_on_luck_changed)
+	luck_timer.timeout.connect(_send_luck)
 	%BackButton.pressed.connect(func(): back_pressed.emit())
 
 # 🔹 Affiche l'état réel de la fenêtre et du moteur (mode d'affichage, VSync, FPS) et les autres paramètres enregistrés.
@@ -115,8 +143,19 @@ func _load_and_display_settings():
 			break
 	quality_button.select(SaveManager.load_setting("display/quality_index", 2))
 	confirm_delete_checkbox.button_pressed = SaveManager.load_setting("gameplay/confirm_delete", true)
+	%LuckSettings.visible = DataManager.can_set_luck
+	_show_used_luck()
 	await get_tree().process_frame
 	_is_loading_settings = false
+
+# 🔹 Place le slider sur la luck que le serveur utilise.
+func _show_used_luck():
+	luck_slider.set_value_no_signal(DataManager.luck_percent)
+	_show_luck_value(DataManager.luck_percent)
+
+# 🔹 Écrit la part de luck choisie, et le multiplicateur que cela donne.
+func _show_luck_value(percent: int):
+	%LuckValueLabel.text = "%d%%  (x%.1f)" % [percent, DataManager.get_luck_boost_at(percent)]
 
 # 🔹 Retourne l'entrée de la liste qui correspond au mode réel de la fenêtre (agrandie ou réduite comptent comme fenêtré).
 func _get_display_mode_index(window_mode: int) -> int:

@@ -274,6 +274,11 @@ func set_offline_hatch_target(egg_name: String) -> Dictionary:
 	return await _act("/v1/settings/offline-target", {"egg_name": egg_name},
 		func(_answer): DataManager.offline_hatch_target = egg_name)
 
+# 🔹 Choisit la part de ses bonus de luck que le joueur utilise, de 0 à 100 %.
+func set_luck_percent(percent: int) -> Dictionary:
+	return await _act("/v1/settings/luck", {"percent": percent},
+		func(answer): DataManager.luck_percent = int(answer.luck_percent))
+
 
 # --- Réponses des Actions ---
 

@@ -38,6 +38,8 @@ var egg_index_status: Dictionary = {}
 var pity: Dictionary = {}
 
 var permanent_luck_boost: float = 1.0
+var luck_percent: int = 100
+var can_set_luck: bool = false
 var upgrade_levels: Dictionary = {}
 var offline_hatch_target: String = ""
 
@@ -79,6 +81,8 @@ func load_state(state: Dictionary, is_new_session: bool):
 			locked_kinds[get_kind_key(pet_name, type_name)] = true
 	egg_index_status = state.index_rewards
 	auto_delete_filters = state.auto_delete_filters
+	can_set_luck = state.has("luck_percent")
+	luck_percent = int(state.get("luck_percent", 100))
 	pity = state.get("pity", {})
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
 	upgrade_levels = {}
@@ -362,9 +366,14 @@ func _get_upgrade_bonus(upgrade_id: String) -> float:
 
 # --- Stats Dérivées ---
 
-# 🔹 Multiplicateur total de chance (pets équipés × bonus permanent).
+# 🔹 Multiplicateur de chance utilisé pour ouvrir les œufs, d'après le réglage du joueur.
 func get_total_luck_boost() -> float:
-	return (1.0 + _sum_equipped_stat("LuckBoost", 1.0)) * permanent_luck_boost
+	return get_luck_boost_at(luck_percent)
+
+# 🔹 Multiplicateur de chance (pets équipés × bonus permanent) si le joueur utilise percent % de ses bonus.
+func get_luck_boost_at(percent: int) -> float:
+	var full_boost = (1.0 + _sum_equipped_stat("LuckBoost", 1.0)) * permanent_luck_boost
+	return 1.0 + (full_boost - 1.0) * percent / 100.0
 
 # 🔹 Vitesse d'éclosion donnée par l'amélioration hatch_speed.
 func get_total_speed_boost() -> float:

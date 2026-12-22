@@ -35,6 +35,8 @@ func _update_all_stats():
 	%TimePlayedLabel.text = NumberFormat.format_duration(DataManager.time_played)
 	%EggsHatchedLabel.text = str(DataManager.eggs_hatched)
 	%CurrentLuckLabel.text = "x%.2f" % DataManager.get_total_luck_boost()
+	if DataManager.luck_percent < 100:
+		%CurrentLuckLabel.text += "  (réglée à %d%%)" % DataManager.luck_percent
 	%HatchSpeedLabel.text = "x%.2f" % DataManager.get_total_speed_boost()
 	%CriticalChanceLabel.text = "%.1f%%" % (100.0 * DataManager.get_critical_chance())
 	%TotalCoinsLabel.text = NumberFormat.format_compact(DataManager.total_coins_earned)
