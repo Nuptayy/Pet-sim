@@ -25,10 +25,13 @@ var _is_loading_settings = false # Verrou pour éviter les signaux au chargement
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Initialise le menu, remplit les listes d'options et connecte les signaux (pas de mode d'affichage sur mobile).
+# 🔹 Initialise le menu, remplit les listes d'options et connecte les signaux (pas de mode d'affichage sur mobile, et un seul dans l'éditeur).
 func _ready():
 	display_mode_button.get_parent().visible = not OS.has_feature("mobile")
 	_populate_option_buttons()
+	if not SaveManager.can_change_window():
+		display_mode_button.set_item_text(0, "Fenêtré (imposé par l'éditeur)")
+		display_mode_button.disabled = true
 	_connect_signals()
 	visibility_changed.connect(_on_visibility_changed)
 

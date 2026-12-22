@@ -37,13 +37,11 @@ func load_options():
 	var config = _get_settings()
 	Engine.max_fps = config.get_value("display", "fps_limit", DEFAULT_SETTINGS["display/fps_limit"])
 	DisplayServer.window_set_vsync_mode(config.get_value("display", "vsync_mode", DEFAULT_SETTINGS["display/vsync_mode"]))
-	if _is_mobile():
-		return
 	apply_window_mode(load_setting("display/window_mode", DEFAULT_SETTINGS["display/window_mode"]), DisplayServer.get_primary_screen())
 
 # 🔹 Applique un mode d'affichage sur un écran : fenêtré (taille et agrandissement retenus), sans bordure ou plein écran.
 func apply_window_mode(window_mode: int, screen: int):
-	if _is_mobile():
+	if not can_change_window():
 		return
 	var window = get_window()
 	window.mode = Window.MODE_WINDOWED
@@ -66,7 +64,7 @@ func save_options():
 	var config = _get_settings()
 	config.set_value("display", "vsync_mode", DisplayServer.window_get_vsync_mode())
 	config.set_value("display", "fps_limit", Engine.max_fps)
-	if not _is_mobile():
+	if can_change_window():
 		var window = get_window()
 		if window.mode == Window.MODE_WINDOWED:
 			config.set_value("display", "window_size", window.size)
@@ -96,6 +94,6 @@ func _write_settings():
 	DirAccess.make_dir_recursive_absolute(SAVE_DIR)
 	_get_settings().save(SETTINGS_PATH)
 
-# 🔹 Indique si le jeu tourne sur un téléphone ou une tablette.
-func _is_mobile() -> bool:
-	return OS.has_feature("mobile")
+# 🔹 Indique si le jeu a sa propre fenêtre : pas sur mobile, ni dans l'onglet Game de l'éditeur, où Godot impose le mode fenêtré.
+func can_change_window() -> bool:
+	return not OS.has_feature("mobile") and not Engine.is_embedded_in_editor()
