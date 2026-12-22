@@ -9,6 +9,7 @@ signal offline_target_requested(egg_name)
 
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
+const PITY_GAUGE_SCENE = preload("res://Scenes/PityGauge.tscn")
 
 # --- Références aux Nœuds ---
 @onready var preview_viewport_container: SubViewportContainer = %EggPreview
@@ -46,6 +47,8 @@ func setup(egg_definition: Dictionary, number_of_egg_max: int):
 	%SelectButton.pressed.connect(func(): select_requested.emit(egg_name))
 	%OfflineTargetButton.pressed.connect(func(): offline_target_requested.emit(egg_name))
 	%OfflineTargetButton.visible = DataManager.get_upgrade_level("offline_rewards") > 0
+	DataManager.pity_changed.connect(_on_pity_changed)
+	_show_pity_gauges()
 
 # 🔹 Met à jour l'apparence du bouton "Select" pour indiquer s'il est actif.
 func set_selected(is_selected: bool):
@@ -57,7 +60,24 @@ func set_as_offline_target(is_target: bool):
 	%OfflineTargetButton.button_pressed = is_target
 
 
+# --- Fonctions de Rappel (Signal Callbacks) ---
+
+# 🔹 Met à jour les jauges quand elles concernent cet œuf.
+func _on_pity_changed(changed_egg_name: String):
+	if changed_egg_name == egg_name:
+		_show_pity_gauges()
+
+
 # --- Méthodes Internes ---
+
+# 🔹 Affiche une jauge par pet rare de l'œuf.
+func _show_pity_gauges():
+	PetVisuals.clear_children(%PityList)
+	var gauges = DataManager.get_egg_pity(egg_name)
+	for pet_name in gauges:
+		var gauge = PITY_GAUGE_SCENE.instantiate()
+		%PityList.add_child(gauge)
+		gauge.setup(pet_name, pet_name in _egg_definition.secret_pets, gauges[pet_name])
 
 # 🔹 Charge le modèle 3D de l'œuf dans la fenêtre de prévisualisation.
 func load_preview_model():

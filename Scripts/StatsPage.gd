@@ -36,6 +36,7 @@ func _update_all_stats():
 	%EggsHatchedLabel.text = str(DataManager.eggs_hatched)
 	%CurrentLuckLabel.text = "x%.2f" % DataManager.get_total_luck_boost()
 	%HatchSpeedLabel.text = "x%.2f" % DataManager.get_total_speed_boost()
+	%CriticalChanceLabel.text = "%.1f%%" % (100.0 * DataManager.get_critical_chance())
 	%TotalCoinsLabel.text = NumberFormat.format_compact(DataManager.total_coins_earned)
 	%TotalGemsLabel.text = NumberFormat.format_compact(DataManager.total_gems_earned)
 	%CoinsPerSecondLabel.text = "%.2f/s" % DataManager.get_coins_per_second()

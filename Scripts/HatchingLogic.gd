@@ -9,16 +9,17 @@ signal auto_hatch_ended(recap)
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
-const POP_SCALE_BY_ORDER = [1.0, 1.30, 1.55, 1.80, 2.10]
+const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.55, 1.80, 2.10]
 const SHAKE_SHARE = 0.5
 const REVEAL_SHARE = 0.25
 const END_PAUSE_SHARE = 0.25
 const POP_GROW_DURATION = 0.18
 const POP_SHRINK_DURATION = 0.22
-const NAME_LABEL_FONT_SIZE = 48
-const NAME_LABEL_OUTLINE_SIZE = 14
-const NAME_LABEL_PIXELS_PER_EGG = 300.0
-const NAME_LABEL_DROP_RATIO = 0.72
+const LABEL_FONT_SIZE = 48
+const LABEL_OUTLINE_SIZE = 14
+const LABEL_PIXELS_PER_EGG = 300.0
+const LABEL_DISTANCE_RATIO = 0.72
+const CRITICAL_COLOR = Color.GOLD
 
 # --- Paramètres de Jeu ---
 @export var global_egg_scale_multiplier: float = 0.5
@@ -114,7 +115,7 @@ func _add_to_auto_session(pets: Array):
 			continue
 		var kind_key = DataManager.get_kind_key(pet.base_name, pet.type.name)
 		var group = _auto_session.groups.get_or_add(kind_key, {"key": kind_key, "data": pet, "count": 0})
-		group.count += 1
+		group.count += pet.count
 
 # 🔹 Résume la session pour le joueur, avec les sortes de pets gardées de la plus rare à la moins rare.
 func _create_auto_hatch_recap() -> Dictionary:
@@ -181,7 +182,7 @@ func _play_hatch_animation():
 			_reveal_pet(instance.node, instance.pet_data, safe_speed)
 	await _wait(REVEAL_SHARE * _get_cycle_duration())
 
-# 🔹 Remplace un œuf par le modèle du pet tiré, avec son effet et sa croix d'auto-delete.
+# 🔹 Remplace un œuf par le modèle du pet tiré, avec son nom, son effet, l'annonce d'un critique et sa croix d'auto-delete.
 func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 	var pet_scale = Vector3.ONE
 	if holder_node.get_child_count() > 0:
@@ -193,8 +194,11 @@ func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 	pet_instance.scale = pet_scale
 	pet_instance.position = Vector3.ZERO
 	pet_instance.global_rotation = camera.global_rotation
-	_add_name_label(holder_node, pet_data)
-	if pet_data.type.order > 0:
+	_add_label(holder_node, GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name), -LABEL_DISTANCE_RATIO, Color.WHITE)
+	var is_critical = pet_data.count > 1
+	if is_critical:
+		_add_label(holder_node, "CRITIQUE x%d" % pet_data.count, LABEL_DISTANCE_RATIO, CRITICAL_COLOR)
+	if pet_data.type.order > 0 or is_critical:
 		_play_pop_animation(pet_instance, pet_data.type.order, safe_speed)
 	if pet_data.get("to_be_deleted", false):
 		var cross_sprite = Sprite3D.new()
@@ -204,19 +208,20 @@ func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 		cross_sprite.pixel_size = 0.01
 		holder_node.add_child(cross_sprite)
 
-# 🔹 Affiche sous le pet révélé son nom, suivi de son type s'il est spécial.
-func _add_name_label(holder_node: Node3D, pet_data: Dictionary):
-	var name_label = Label3D.new()
-	name_label.text = GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
-	name_label.font_size = NAME_LABEL_FONT_SIZE
-	name_label.outline_size = NAME_LABEL_OUTLINE_SIZE
-	name_label.pixel_size = _egg_local_size / NAME_LABEL_PIXELS_PER_EGG
-	name_label.no_depth_test = true
-	name_label.render_priority = 1
-	name_label.outline_render_priority = 0
-	holder_node.add_child(name_label)
-	name_label.position = Vector3(0, -_egg_local_size * NAME_LABEL_DROP_RATIO, 0)
-	name_label.global_rotation = camera.global_rotation
+# 🔹 Affiche un texte au-dessus ou au-dessous d'un pet révélé (height_ratio : distance du centre, en tailles d'œuf).
+func _add_label(holder_node: Node3D, text: String, height_ratio: float, color: Color):
+	var label = Label3D.new()
+	label.text = text
+	label.modulate = color
+	label.font_size = LABEL_FONT_SIZE
+	label.outline_size = LABEL_OUTLINE_SIZE
+	label.pixel_size = _egg_local_size / LABEL_PIXELS_PER_EGG
+	label.no_depth_test = true
+	label.render_priority = 1
+	label.outline_render_priority = 0
+	holder_node.add_child(label)
+	label.position = Vector3(0, _egg_local_size * height_ratio, 0)
+	label.global_rotation = camera.global_rotation
 
 # 🔹 Joue un "pop" dont l'intensité dépend de la rareté du type et la durée de la vitesse d'éclosion.
 func _play_pop_animation(pet_node: Node3D, type_order: int, safe_speed: float):

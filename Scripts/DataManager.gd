@@ -10,6 +10,7 @@ signal gems_updated(new_gem_count)
 signal team_presets_changed
 signal upgrades_changed
 signal index_status_changed
+signal pity_changed(egg_name)
 signal message_emitted(text)
 
 # --- Données de Progression du Joueur ---
@@ -34,6 +35,7 @@ var new_discoveries: Dictionary = {}
 var discovered_pet_types: Array[String] = [GameConfig.BASE_TYPE]
 var auto_delete_filters: Dictionary = {}
 var egg_index_status: Dictionary = {}
+var pity: Dictionary = {}
 
 var permanent_luck_boost: float = 1.0
 var upgrade_levels: Dictionary = {}
@@ -77,6 +79,7 @@ func load_state(state: Dictionary, is_new_session: bool):
 			locked_kinds[get_kind_key(pet_name, type_name)] = true
 	egg_index_status = state.index_rewards
 	auto_delete_filters = state.auto_delete_filters
+	pity = state.get("pity", {})
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
 	upgrade_levels = {}
 	for upgrade_id in state.upgrades:
@@ -309,6 +312,18 @@ func get_finished_eggs(type_names: Array) -> Dictionary:
 	return count
 
 
+# --- Jauges des Pets Rares ---
+
+# 🔹 Retourne les jauges d'un œuf, rangées {espèce: {fill, boost}} (vide si le serveur n'en a pas).
+func get_egg_pity(egg_name: String) -> Dictionary:
+	return pity.get(egg_name, {})
+
+# 🔹 Remplace les jauges d'un œuf, puis prévient l'interface.
+func set_egg_pity(egg_name: String, gauges: Dictionary):
+	pity[egg_name] = gauges
+	pity_changed.emit(egg_name)
+
+
 # --- Améliorations ---
 
 # 🔹 Retourne le niveau actuel d'une amélioration.
@@ -354,6 +369,10 @@ func get_total_luck_boost() -> float:
 # 🔹 Vitesse d'éclosion donnée par l'amélioration hatch_speed.
 func get_total_speed_boost() -> float:
 	return 1.0 + _get_upgrade_bonus("hatch_speed")
+
+# 🔹 Chance qu'un œuf donne son pet en double, entre 0 et 1 (amélioration critical_hatch).
+func get_critical_chance() -> float:
+	return _get_upgrade_bonus("critical_hatch")
 
 # 🔹 Multiplicateur de coins donné par l'amélioration coin_multiplier.
 func get_coin_multiplier() -> float:

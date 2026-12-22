@@ -80,6 +80,15 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "1s"
 
+[node name="CriticalChanceTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Chance d'éclosion critique :"
+
+[node name="CriticalChanceLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0.0%"
+
 [node name="Label9" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 text = "Coins gagnés :"

@@ -13,54 +13,63 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer"]
+[node name="Content" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PityList" type="VBoxContainer" parent="MarginContainer/Content"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 0
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/Content"]
 layout_mode = 2
 
-[node name="EggPreview" type="SubViewportContainer" parent="MarginContainer/HBoxContainer"]
+[node name="EggPreview" type="SubViewportContainer" parent="MarginContainer/Content/HBoxContainer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(128, 128)
 layout_mode = 2
 size_flags_stretch_ratio = 0.0
 stretch = true
 
-[node name="SubViewport" type="SubViewport" parent="MarginContainer/HBoxContainer/EggPreview"]
+[node name="SubViewport" type="SubViewport" parent="MarginContainer/Content/HBoxContainer/EggPreview"]
 transparent_bg = true
 handle_input_locally = false
 size = Vector2i(128, 171)
 render_target_update_mode = 4
 
-[node name="EggPreview3D" parent="MarginContainer/HBoxContainer/EggPreview/SubViewport" instance=ExtResource("2_6pwwq")]
+[node name="EggPreview3D" parent="MarginContainer/Content/HBoxContainer/EggPreview/SubViewport" instance=ExtResource("2_6pwwq")]
 
-[node name="ButtonContainer" type="VBoxContainer" parent="MarginContainer/HBoxContainer"]
+[node name="ButtonContainer" type="VBoxContainer" parent="MarginContainer/Content/HBoxContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="Hatch1Button" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="Hatch1Button" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Hatch 1"
 
-[node name="HatchMaxButton" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="HatchMaxButton" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Hatch Max"
 
-[node name="AutoHatchButton" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="AutoHatchButton" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Auto Hatch"
 
-[node name="AutoDeleteButton" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="AutoDeleteButton" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Auto Delete"
 
-[node name="SelectButton" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="SelectButton" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Select"
 
-[node name="OfflineTargetButton" type="Button" parent="MarginContainer/HBoxContainer/ButtonContainer"]
+[node name="OfflineTargetButton" type="Button" parent="MarginContainer/Content/HBoxContainer/ButtonContainer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2

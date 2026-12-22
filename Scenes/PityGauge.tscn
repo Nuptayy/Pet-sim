@@ -1,0 +1,34 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/PityGauge.gd" id="1_gauge"]
+
+[node name="PityGauge" type="HBoxContainer"]
+tooltip_text = "Chaque œuf ouvert sans obtenir ce pet remplit la jauge.
+Plus elle est pleine, plus ta chance de l'obtenir augmente, sans jamais être une certitude.
+Elle repart de zéro quand le pet sort."
+theme_override_constants/separation = 8
+script = ExtResource("1_gauge")
+
+[node name="NameLabel" type="Label" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(110, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="FillBar" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 10)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="ValueLabel" type="Label" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(150, 0)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 2

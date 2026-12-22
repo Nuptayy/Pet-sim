@@ -172,21 +172,32 @@ func _check_login(result: Dictionary) -> Dictionary:
 
 # --- Actions du Joueur ---
 
-# 🔹 Ouvre des œufs et retourne les pets tirés.
+# 🔹 Ouvre des œufs et retourne les pets tirés, un par œuf (count : 2 pour un œuf critique).
 func hatch(egg_name: String, count: int) -> Dictionary:
 	var result = {}
 	for i in range(MAX_HATCH_ATTEMPTS):
-		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch)
+		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch.bind(egg_name))
 		if result.get("error", "") != "too_fast":
 			break
 		await get_tree().create_timer(GameConfig.hatch_cycle_seconds / DataManager.get_total_speed_boost()).timeout
 	if result.ok:
-		result.pets = result.pets.map(func(pet): return {
+		result.pets = _group_by_egg(result.pets)
+	return result
+
+# 🔹 Range les pets d'une ouverture par œuf. Le double donné par un œuf critique suit toujours l'original.
+func _group_by_egg(pets: Array) -> Array:
+	var hatched_eggs = []
+	for pet in pets:
+		if pet.get("critical", false):
+			hatched_eggs.back().count += 1
+			continue
+		hatched_eggs.append({
 			"base_name": pet.species,
 			"type": GameConfig.get_type_by_name(pet.type),
-			"to_be_deleted": pet.pet_id == null
+			"to_be_deleted": pet.pet_id == null,
+			"count": 1
 		})
-	return result
+	return hatched_eggs
 
 # 🔹 Équipe un pet.
 func equip_pet(pet_id: int) -> Dictionary:
@@ -266,14 +277,16 @@ func set_offline_hatch_target(egg_name: String) -> Dictionary:
 
 # --- Réponses des Actions ---
 
-# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro).
-func _apply_hatch(answer: Dictionary):
+# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), et met à jour les jauges.
+func _apply_hatch(answer: Dictionary, egg_name: String):
 	var added = {}
 	for pet in answer.pets:
 		if pet.pet_id != null:
 			added.get_or_add(pet.species, {}).get_or_add(pet.type, []).append(pet.pet_id)
 	DataManager.apply_inventory_change([], added)
 	_apply_discoveries(answer)
+	if answer.has("pity"):
+		DataManager.set_egg_pity(egg_name, answer.pity)
 
 # 🔹 Remplace l'équipe par celle du serveur.
 func _apply_team(answer: Dictionary):
