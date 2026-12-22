@@ -3,6 +3,7 @@ extends Node
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const AUTO_HATCH_RECAP_SCENE = preload("res://Scenes/AutoHatchRecap.tscn")
 const TOAST_VISIBLE_DURATION = 1.5
 const TOAST_FADE_DURATION = 0.5
 
@@ -31,7 +32,7 @@ func _ready():
 	hatching_logic.camera = hatching_animation_scene.get_node("Camera3D")
 	hatching_logic.egg_grid_container = hatching_animation_scene.get_node("EggGridContainer")
 	hatching_logic.viewport_container = get_viewport()
-	pause_menu.continue_game.connect(toggle_pause)
+	pause_menu.continue_game.connect(toggle_pause_menu)
 	pause_menu.return_to_main_menu.connect(on_return_to_main_menu)
 	hatching_screen.hatch_requested.connect(on_hatch_requested)
 	inventory_screen.close_requested.connect(func(): set_game_state("hatching"))
@@ -40,6 +41,7 @@ func _ready():
 	hatching_screen.get_node("%IndexButton").pressed.connect(index_screen.show)
 	hatching_logic.animation_started.connect(func(): set_game_state("animating"))
 	hatching_logic.animation_finished.connect(func(): set_game_state("hatching"))
+	hatching_logic.auto_hatch_ended.connect(_show_auto_hatch_recap)
 	pause_menu.get_node("OptionsMenu").graphic_settings_changed.connect(apply_quality_setting)
 	DataManager.gems_updated.connect(_update_hud_gems)
 	DataManager.upgrades_changed.connect(_on_upgrades_changed)
@@ -57,14 +59,14 @@ func _ready():
 func _process(_delta: float):
 	_update_hud_coins()
 
-# 🔹 Gère les entrées clavier globales du joueur (pause, inventaire, raccourcis), sauf pendant une coupure du serveur.
+# 🔹 Gère les entrées clavier globales du joueur (menu, inventaire, raccourcis), sauf pendant une coupure du serveur.
 func _input(event: InputEvent):
 	if not Backend.get_connection_trouble().is_empty():
 		return
 	if event.is_action_pressed("pause"):
-		toggle_pause()
+		toggle_pause_menu()
 		return
-	if get_tree().paused:
+	if pause_menu.visible:
 		return
 	if event.is_action_pressed("toggle_inventory"):
 		_toggle_inventory()
@@ -85,7 +87,7 @@ func _input(event: InputEvent):
 		on_hatch_requested(selected_egg, -1)
 
 
-# --- Gestion de l'État du Jeu et de la Pause ---
+# --- Gestion de l'État du Jeu et du Menu ---
 
 # 🔹 Change l'état visuel du jeu en affichant/cachant les écrans appropriés.
 func set_game_state(state_name: String):
@@ -111,15 +113,18 @@ func set_game_state(state_name: String):
 			set_subviewport_rendering(hatching_screen, false)
 			set_subviewport_rendering(inventory_screen, false)
 
-# 🔹 Met en pause ou reprend le jeu et affiche/cache le menu de pause.
-func toggle_pause():
-	get_tree().paused = not get_tree().paused
-	pause_menu.set_paused(get_tree().paused)
+# 🔹 Ouvre ou ferme le menu d'Échap par-dessus le jeu, qui continue. Le clavier n'agit plus sur les écrans de derrière.
+func toggle_pause_menu():
+	var is_open = not pause_menu.visible
+	pause_menu.set_open(is_open)
+	get_viewport().gui_release_focus()
+	for screen in $UILayer.get_children():
+		screen.set_process_input(not is_open)
 
-# 🔹 Gère le retour au menu principal depuis le menu pause.
+# 🔹 Gère le retour au menu principal depuis le menu d'Échap.
 func on_return_to_main_menu():
-	hatching_logic.auto_hatch_enabled = false
-	get_tree().paused = false
+	# Libérée tout de suite : une animation en cours continuerait sinon une image de plus, hors de la scène.
+	hatching_logic.free()
 	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
@@ -140,6 +145,16 @@ func on_hatch_requested(egg_name: String, count: int):
 	if hatching_logic.is_hatching:
 		return
 	hatching_logic.on_hatch_requested(egg_name, count)
+
+# 🔹 Montre le récap d'un auto-hatch par-dessus tous les écrans. Une fois fermé, il est perdu.
+# Si le menu d'Échap est ouvert, il garde le clavier et le récap attend derrière.
+func _show_auto_hatch_recap(recap: Dictionary):
+	var recap_screen = AUTO_HATCH_RECAP_SCENE.instantiate()
+	$UILayer.add_child(recap_screen)
+	recap_screen.setup(recap)
+	recap_screen.set_process_input(not pause_menu.visible)
+	if not pause_menu.visible:
+		get_viewport().gui_release_focus()
 
 # 🔹 Met à jour les éléments de jeu qui dépendent des améliorations permanentes.
 func _on_upgrades_changed():

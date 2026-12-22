@@ -47,9 +47,8 @@ var _offline_summary: Dictionary = {}
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Crée la connexion au serveur, l'écran de coupure et le timer d'une seconde, actifs aussi pendant la pause.
+# 🔹 Crée la connexion au serveur, l'écran de coupure et le timer d'une seconde.
 func _ready():
-	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
 	_server = ServerConnection.new()
 	add_child(_server)
@@ -402,10 +401,9 @@ func _load_state(is_new_session: bool = false) -> Dictionary:
 func _is_config_outdated(answer: Dictionary) -> bool:
 	return int(answer.get("config_version", GameConfig.version)) != GameConfig.version
 
-# 🔹 Quitte la partie pour un écran de lancement, même si le jeu était en pause.
+# 🔹 Quitte la partie pour un écran de lancement.
 func _leave_game(scene_path: String):
 	_is_playing = false
-	get_tree().paused = false
 	get_tree().change_scene_to_file(scene_path)
 
 

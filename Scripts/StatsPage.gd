@@ -10,16 +10,20 @@ const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Connecte le bouton retour et le rafraîchissement à l'ouverture.
+# 🔹 Connecte le bouton retour, et met la page à jour à l'ouverture puis chaque seconde : le jeu continue derrière.
 func _ready():
 	%BackButton.pressed.connect(func(): back_pressed.emit())
-	visibility_changed.connect(_on_visibility_changed)
+	visibility_changed.connect(_refresh_if_visible)
+	var timer = Timer.new()
+	timer.autostart = true
+	timer.timeout.connect(_refresh_if_visible)
+	add_child(timer)
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
-# 🔹 Met à jour toutes les statistiques quand la page devient visible.
-func _on_visibility_changed():
+# 🔹 Met à jour toutes les statistiques si la page est visible.
+func _refresh_if_visible():
 	if is_visible_in_tree():
 		_update_all_stats()
 

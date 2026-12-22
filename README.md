@@ -10,7 +10,7 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 
 ## What's in the game right now
 
-- **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances.
+- **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
 - **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Virus). Rarer types have a shader effect and better stats.
 - **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
@@ -20,7 +20,7 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 - **Lock** : protect a pet you want to keep. Every copy of it, even the ones you hatch later, can't be deleted (auto-delete included) or fused until you unlock it.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.
 - **Account** : sign up with a username, an email and a password, then find your progress on any PC. You can change the password or delete the account (and everything with it) from the main menu.
-- **Stats page, options, pause menu**, the usual stuff.
+- **Stats page, options, in-game menu**, the usual stuff.
 
 ## Content
 
@@ -39,7 +39,7 @@ Only Cat, Rabbit and Bee have a real 3D model so far. Every other pet uses the e
 | `R` | Open the max amount of eggs |
 | `T` | Toggle auto-open |
 | `F` | Open / close the inventory |
-| `Esc` | Pause menu |
+| `Esc` | Menu (the game keeps running behind it) |
 
 No touch controls yet, so it's keyboard only for the moment.
 

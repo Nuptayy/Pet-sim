@@ -18,7 +18,6 @@ sky_material = SubResource("PhysicalSkyMaterial_jw32o")
 sky = SubResource("Sky_50glp")
 
 [node name="Main" type="Node"]
-process_mode = 3
 script = ExtResource("1_kln2b")
 
 [node name="HatchingLogic" type="Node" parent="." groups=["hatching_logic"]]

@@ -13,6 +13,8 @@ const REQUIRED_SECTIONS = {
 }
 const BASE_TYPE = "Classic"
 const SECRET_RARITY = "Secret"
+const AUTO_HATCH_RECAP_MIN_SECONDS = 60.0
+const AUTO_HATCH_RECAP_MAX_KINDS = 10
 # Les effets visuels restent dans le jeu : le serveur n'envoie que des données, jamais de shader.
 const TYPE_SHADERS = {
 	"Golden": "res://Shaders/golden_effect.gdshader",

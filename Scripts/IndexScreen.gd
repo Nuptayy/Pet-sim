@@ -37,7 +37,7 @@ func _notification(what: int):
 
 # 🔹 Tab passe au type suivant, Maj+Tab au précédent (en boucle).
 func _input(event: InputEvent):
-	if not is_visible_in_tree() or get_tree().paused or not Backend.get_connection_trouble().is_empty():
+	if not is_visible_in_tree() or not Backend.get_connection_trouble().is_empty():
 		return
 	var step = 0
 	if event.is_action_pressed("Shift_Tab", false, true):

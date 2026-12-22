@@ -4,6 +4,7 @@ extends Node
 # --- Signaux ---
 signal animation_started
 signal animation_finished
+signal auto_hatch_ended(recap)
 
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
@@ -28,6 +29,7 @@ var is_hatching: bool = false
 var auto_hatch_enabled: bool = false
 var active_hatch_instances: Array[Dictionary] = []
 var _egg_local_size: float = 1.0
+var _auto_session: Dictionary = {}
 
 # --- Références Externes (fournies par main.gd) ---
 var camera: Camera3D
@@ -37,9 +39,13 @@ var viewport_container: Viewport
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Rend la logique d'éclosion sensible à la pause du jeu.
+# 🔹 Attend une session d'auto-hatch pour mesurer sa durée.
 func _ready():
-	process_mode = Node.PROCESS_MODE_PAUSABLE
+	set_process(false)
+
+# 🔹 Mesure la durée de l'auto-hatch. Actif seulement pendant une session.
+func _process(delta: float):
+	_auto_session.seconds += delta
 
 
 # --- Orchestration de l'Éclosion ---
@@ -57,26 +63,35 @@ func _toggle_auto_hatch(egg_name: String):
 	if auto_hatch_enabled:
 		_auto_hatch_loop(egg_name)
 
-# 🔹 Enchaîne les éclosions tant que l'auto-hatch est actif, puis rend la main à l'interface.
+# 🔹 Enchaîne les éclosions tant que l'auto-hatch est actif, puis rend la main à l'interface, avec un récap si la session a duré.
 func _auto_hatch_loop(egg_name: String):
+	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": ""}
+	set_process(true)
 	while auto_hatch_enabled:
-		if not is_hatching and not get_tree().paused:
-			var success = await _start_hatch_sequence(egg_name, NumberOfEggMax, true)
-			if not success:
+		if not is_hatching:
+			var result = await _start_hatch_sequence(egg_name, NumberOfEggMax, true)
+			if result.ok:
+				_add_to_auto_session(result.pets)
+			else:
 				auto_hatch_enabled = false
+				_auto_session.stop_reason = Backend.ERROR_MESSAGES.get(result.error, "")
 		if auto_hatch_enabled:
 			await get_tree().process_frame
+	set_process(false)
 	animation_finished.emit()
+	# Hors de l'arbre : le joueur a quitté la partie, il n'y a plus d'écran pour le récap.
+	if is_inside_tree() and _auto_session.seconds >= GameConfig.AUTO_HATCH_RECAP_MIN_SECONDS:
+		auto_hatch_ended.emit(_create_auto_hatch_recap())
 
-# 🔹 Demande une éclosion au backend, puis joue l'animation des pets obtenus.
-func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hatch: bool) -> bool:
+# 🔹 Demande une éclosion au backend, joue l'animation des pets obtenus, puis retourne la réponse du backend.
+func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hatch: bool) -> Dictionary:
 	if is_hatching:
-		return false
+		return {"ok": false, "error": "already_hatching"}
 	is_hatching = true
 	var result = await Backend.hatch(egg_name, requested_count)
 	if not result.ok:
 		is_hatching = false
-		return false
+		return result
 	animation_started.emit()
 	_cleanup_previous_instances()
 	_place_eggs_on_grid(result.pets, GameConfig.get_egg_scene(egg_name))
@@ -86,7 +101,31 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 	is_hatching = false
 	if not from_auto_hatch:
 		animation_finished.emit()
-	return true
+	return result
+
+
+# --- Récap de l'Auto-Hatch ---
+
+# 🔹 Compte les œufs d'une ouverture, et range par sorte les pets que l'auto-delete n'a pas supprimés.
+func _add_to_auto_session(pets: Array):
+	_auto_session.eggs += pets.size()
+	for pet in pets:
+		if pet.to_be_deleted:
+			continue
+		var kind_key = DataManager.get_kind_key(pet.base_name, pet.type.name)
+		var group = _auto_session.groups.get_or_add(kind_key, {"key": kind_key, "data": pet, "count": 0})
+		group.count += 1
+
+# 🔹 Résume la session pour le joueur, avec les sortes de pets gardées de la plus rare à la moins rare.
+func _create_auto_hatch_recap() -> Dictionary:
+	var best_groups = _auto_session.groups.values()
+	best_groups.sort_custom(func(a, b): return GameConfig.get_combined_chance(a.data) < GameConfig.get_combined_chance(b.data))
+	return {
+		"seconds": int(_auto_session.seconds),
+		"eggs": _auto_session.eggs,
+		"stop_reason": _auto_session.stop_reason,
+		"best_groups": best_groups.slice(0, GameConfig.AUTO_HATCH_RECAP_MAX_KINDS)
+	}
 
 
 # --- Animation et Placement ---
@@ -131,12 +170,11 @@ func _play_hatch_animation():
 	var shake_duration = SHAKE_SHARE * _get_cycle_duration()
 	var elapsed_time = 0.0
 	while elapsed_time < shake_duration:
-		if not get_tree().paused:
-			elapsed_time += get_process_delta_time()
-			var angle = sin(elapsed_time * 8.0) * 0.3
-			for instance in active_hatch_instances:
-				if is_instance_valid(instance.node):
-					instance.node.rotation.y = angle
+		elapsed_time += get_process_delta_time()
+		var angle = sin(elapsed_time * 8.0) * 0.3
+		for instance in active_hatch_instances:
+			if is_instance_valid(instance.node):
+				instance.node.rotation.y = angle
 		await get_tree().process_frame
 	for instance in active_hatch_instances:
 		if is_instance_valid(instance.node):
@@ -204,9 +242,9 @@ func _get_safe_speed() -> float:
 func _get_cycle_duration() -> float:
 	return GameConfig.hatch_cycle_seconds / _get_safe_speed()
 
-# 🔹 Attend une durée en secondes, en respectant la pause du jeu.
+# 🔹 Attend une durée en secondes.
 func _wait(duration: float):
-	await get_tree().create_timer(duration, false).timeout
+	await get_tree().create_timer(duration).timeout
 
 # 🔹 Retourne la taille du viewport dans les coordonnées utilisées par la caméra.
 func _get_view_size() -> Vector2:

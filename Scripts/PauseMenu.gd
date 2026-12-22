@@ -15,7 +15,6 @@ signal return_to_main_menu
 
 # 🔹 Initialise le menu, connecte les signaux et s'assure qu'il est invisible au départ.
 func _ready():
-	self.process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	options_menu.hide()
 	stats_page.hide()
@@ -29,9 +28,9 @@ func _ready():
 
 # --- Méthodes Publiques ---
 
-# 🔹 Gère l'affichage ou le masquage du menu de pause.
-func set_paused(is_paused: bool):
-	if is_paused:
+# 🔹 Affiche le menu, toujours sur ses boutons principaux, ou le cache.
+func set_open(is_open: bool):
+	if is_open:
 		_show_main_buttons()
 		show()
 	else:
@@ -40,10 +39,10 @@ func set_paused(is_paused: bool):
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
-# 🔹 Gère l'action du bouton "Continue".
+# 🔹 Gère l'action du bouton "Continue". Cacher le menu relâche un bouton encore enfoncé : ce clic-là ne compte pas.
 func _on_continue_pressed():
-	hide()
-	continue_game.emit()
+	if visible:
+		continue_game.emit()
 
 # 🔹 Gère l'action du bouton "Main menu".
 func _on_return_to_menu_pressed():
