@@ -1,5 +1,6 @@
 # SlotBadges.gd
-# Marques posées sur la case d'un pet : « NEW » en haut à gauche, « SECRET » en diagonale en haut à droite.
+# Marques posées sur la case d'un pet : « NEW » en haut à gauche, « SECRET » en diagonale en haut à droite,
+# cadenas en bas à droite.
 extends RefCounted
 
 # --- Constantes ---
@@ -10,6 +11,10 @@ const NEW_BADGE_FONT_SIZE = 11
 const STAMP_SIZE = Vector2(96, 18)
 const STAMP_CENTER_DISTANCE = 24.0
 const STAMP_FONT_SIZE = 11
+const PADLOCK_TEXTURE = preload("res://Assets/UI/padlock.svg")
+const PADLOCK_NAME = "Padlock"
+const PADLOCK_SIZE = Vector2(30, 30)
+const PADLOCK_MARGIN = 4.0
 
 
 # --- Méthodes Publiques ---
@@ -52,6 +57,20 @@ static func add_secret_stamp(slot: Control, color: Color):
 	panel.offset_bottom = STAMP_CENTER_DISTANCE + STAMP_SIZE.y / 2.0
 	panel.pivot_offset = STAMP_SIZE / 2.0
 	panel.rotation = PI / 4.0
+
+# 🔹 Pose un cadenas dans le coin de la case d'un pet verrouillé.
+static func add_padlock(slot: Control):
+	var padlock = TextureRect.new()
+	padlock.name = PADLOCK_NAME
+	padlock.texture = PADLOCK_TEXTURE
+	padlock.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	padlock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	slot.add_child(padlock)
+	padlock.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	padlock.offset_left = -PADLOCK_MARGIN - PADLOCK_SIZE.x
+	padlock.offset_top = -PADLOCK_MARGIN - PADLOCK_SIZE.y
+	padlock.offset_right = -PADLOCK_MARGIN
+	padlock.offset_bottom = -PADLOCK_MARGIN
 
 
 # --- Méthodes Internes ---

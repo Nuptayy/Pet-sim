@@ -160,6 +160,12 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Equip"
 
+[node name="LockButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer" unique_id=1387402951]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Un pet verrouillé n'est ni supprimé (auto-delete compris), ni fusionné. Le verrou vaut pour toute la sorte, même les pets obtenus plus tard."
+text = "Verrouiller"
+
 [node name="DeleteButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer" unique_id=210211586]
 unique_name_in_owner = true
 layout_mode = 2

@@ -17,6 +17,7 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 - **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
 - **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
 - **Auto-delete** : pick which rarities/types get deleted automatically when hatched.
+- **Lock** : protect a pet you want to keep. Every copy of it, even the ones you hatch later, can't be deleted (auto-delete included) or fused until you unlock it.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.
 - **Account** : sign up with a username, an email and a password, then find your progress on any PC. You can change the password or delete the account (and everything with it) from the main menu.
 - **Stats page, options, pause menu**, the usual stuff.

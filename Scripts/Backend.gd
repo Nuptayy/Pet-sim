@@ -28,6 +28,7 @@ const ERROR_MESSAGES = {
 	"no_pets": "Aucun pet à équiper.",
 	"nothing_equipped": "Ton équipe est vide.",
 	"nothing_to_fuse": "Rien à fusionner.",
+	"pet_locked": "Ce pet est verrouillé.",
 	"egg_unavailable": "Cet œuf n'est plus en vente.",
 	"server_error": "Erreur du serveur, réessaie plus tard."
 }
@@ -215,6 +216,10 @@ func load_team_preset(preset: int) -> Dictionary:
 		DataManager.notify("Pets qui manquent dans ton inventaire : %d" % result.missing)
 	return result
 
+# 🔹 Verrouille ou libère tous les pets d'une sorte, y compris ceux que le joueur aura plus tard.
+func set_pet_lock(pet_name: String, type_name: String, is_locked: bool) -> Dictionary:
+	return await _act("/v1/pets/lock", {"species": pet_name, "type_name": type_name, "locked": is_locked}, _apply_lock)
+
 # 🔹 Fusionne des pets identiques à partir de l'un d'eux.
 func fuse_pets(base_pet_id: int) -> Dictionary:
 	return await _act("/v1/pets/fuse", {"pet_id": base_pet_id}, _apply_fusion)
@@ -278,6 +283,10 @@ func _apply_team(answer: Dictionary):
 # 🔹 Retient l'équipe que le serveur vient d'enregistrer.
 func _apply_team_preset(answer: Dictionary):
 	DataManager.set_team_preset(int(answer.preset), answer.pets)
+
+# 🔹 Retient le verrou d'une sorte de pets.
+func _apply_lock(answer: Dictionary):
+	DataManager.set_kind_locked(DataManager.get_kind_key(answer.species, answer.type_name), answer.locked)
 
 # 🔹 Remplace les pets fusionnés par ceux obtenus.
 func _apply_fusion(answer: Dictionary):

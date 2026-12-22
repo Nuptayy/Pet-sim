@@ -18,11 +18,13 @@ func setup(pet_instance: Dictionary):
 	icon_rect.texture = PetIconCache.get_icon(pet_instance.base_name, pet_instance.type)
 	_update_equipped_style(pet_instance.get("unique_id", -1))
 
-# 🔹 Configure le slot pour un groupe de pets identiques, avec son compteur.
+# 🔹 Configure le slot pour un groupe de pets identiques, avec son compteur et son cadenas s'il est verrouillé.
 func setup_grouped(pet_group: Dictionary):
 	setup(pet_group.data)
 	%CountLabel.text = "x%d" % pet_group.count
 	%CountLabel.visible = pet_group.count > 1
+	if DataManager.is_kind_locked(pet_group.key):
+		SlotBadges.add_padlock(self)
 
 
 # --- Badge « NEW » ---

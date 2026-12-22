@@ -16,6 +16,7 @@ const NO_PET_ID = -1
 const MAX_SLIDER_TICKS = 21
 const EQUIP_BEST_STATS = ["CoinBoost", "LuckBoost"]
 const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
+const LOCKED_MESSAGE = "Ce pet est verrouillé."
 
 # --- Références aux Nœuds ---
 @onready var main_area: MarginContainer = $MarginContainer
@@ -33,6 +34,7 @@ const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
 @onready var gem_boost_label: Label = %SpeedBoostLabel
 @onready var equip_button: Button = %EquipButton
 @onready var fuse_button: Button = %FuseButton
+@onready var lock_button: Button = %LockButton
 @onready var delete_button: Button = %DeleteButton
 @onready var fuse_all_button: Button = %FuseAllButton
 @onready var sort_by_button: Button = %SortByButton
@@ -81,6 +83,7 @@ func _ready():
 	%CloseButton.pressed.connect(func(): close_requested.emit())
 	equip_button.pressed.connect(_on_equip_pressed)
 	fuse_button.pressed.connect(_on_fuse_pressed)
+	lock_button.pressed.connect(_on_lock_pressed)
 	delete_button.pressed.connect(_on_delete_pressed)
 	fuse_all_button.pressed.connect(_on_fuse_all_pressed)
 	sort_by_button.pressed.connect(_on_sort_by_pressed)
@@ -240,6 +243,14 @@ func _on_fuse_pressed():
 	if not pet_group.is_empty():
 		await _act_on_selection(Backend.fuse_pets.bind(pet_group.first_id))
 
+# 🔹 Verrouille ou libère tous les pets de la sorte affichée.
+func _on_lock_pressed():
+	var pet_data = _get_selected_pet()
+	if pet_data.is_empty():
+		return
+	var is_locked = DataManager.is_kind_locked(_make_group_key(pet_data))
+	await _act_on_selection(Backend.set_pet_lock.bind(pet_data.base_name, pet_data.type.name, not is_locked))
+
 # 🔹 Lance la fusion en cascade de tout l'inventaire.
 func _on_fuse_all_pressed():
 	fuse_all_button.disabled = true
@@ -393,10 +404,13 @@ func _set_mass_delete_mode(enabled: bool):
 		_hide_details_panel()
 	_refresh_mass_delete_bar()
 
-# 🔹 Coche un groupe (tous ses exemplaires par défaut), ou le décoche s'il était déjà actif.
+# 🔹 Coche un groupe (tous ses exemplaires par défaut), ou le décoche s'il était déjà actif. Un groupe verrouillé ne se coche pas.
 func _toggle_mass_selection(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
 	if pet_group.is_empty():
+		return
+	if DataManager.is_kind_locked(group_key):
+		DataManager.notify(LOCKED_MESSAGE)
 		return
 	var quantity = _mass_selection.get(group_key, 0)
 	var was_active = group_key == _mass_active_key
@@ -424,9 +438,11 @@ func _set_mass_quantity(group_key: String, quantity: int):
 
 # 🔹 Réaligne la sélection sur l'inventaire actuel et remet les marques sur les slots.
 func _sync_mass_selection():
+	if DataManager.is_kind_locked(_mass_active_key):
+		_mass_active_key = ""
 	for group_key in _mass_selection.keys():
 		var pet_group = _get_group_from_key(group_key)
-		if pet_group.is_empty():
+		if pet_group.is_empty() or DataManager.is_kind_locked(group_key):
 			_mass_selection.erase(group_key)
 			continue
 		_mass_selection[group_key] = mini(_mass_selection[group_key], pet_group.count)
@@ -525,9 +541,14 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	coin_boost_label.text = "Coin Boost: x%s" % pet_data.stats.CoinBoost
 	luck_boost_label.text = "Luck Boost: x%s" % pet_data.stats.LuckBoost
 	gem_boost_label.text = "Gem Boost: %.4f/s" % pet_data.stats.GemBoost
+	var is_locked = DataManager.is_kind_locked(_make_group_key(pet_data))
 	_update_equip_button_state(is_equipped)
-	_update_fuse_button_state(pet_data, count_owned, is_equipped)
-	delete_button.disabled = is_equipped
+	_update_fuse_button_state(pet_data, count_owned, is_equipped, is_locked)
+	lock_button.visible = DataManager.can_lock_pets
+	lock_button.disabled = false
+	lock_button.text = "Déverrouiller" if is_locked else "Verrouiller"
+	delete_button.text = "Delete : bloqué" if is_locked else "Delete"
+	delete_button.disabled = is_equipped or is_locked
 	if _is_waiting:
 		_block_action_buttons()
 	_update_details_model(pet_data)
@@ -541,13 +562,17 @@ func _update_equip_button_state(is_equipped: bool):
 	equip_button.text = "Equip"
 	equip_button.disabled = DataManager.equipped_pets.size() >= DataManager.max_equipped_pets
 
-# 🔹 Règle le bouton de fusion selon le nombre de pets possédés et le type suivant.
-func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipped: bool):
+# 🔹 Règle le bouton de fusion selon le nombre de pets possédés, le type suivant et le verrou.
+func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipped: bool, is_locked: bool):
 	fuse_button.visible = not is_equipped
 	if is_equipped:
 		return
 	if GameConfig.get_type_by_order(pet_data.type.order + 1).is_empty():
 		fuse_button.text = "Max Type"
+		fuse_button.disabled = true
+		return
+	if is_locked:
+		fuse_button.text = "Fuse : bloqué"
 		fuse_button.disabled = true
 		return
 	fuse_button.text = "Fuse: %d/%d" % [count_owned, GameConfig.fusion_required_amount]
@@ -636,6 +661,12 @@ func _get_group_from_key(key: String) -> Dictionary:
 			return group
 	return {}
 
+# 🔹 Retourne le pet affiché dans le panneau de détails, ou un dictionnaire vide.
+func _get_selected_pet() -> Dictionary:
+	if _selected_equipped_id != NO_PET_ID:
+		return DataManager.get_pet_by_id(_selected_equipped_id)
+	return _get_group_from_key(_selected_group_key).get("data", {})
+
 # 🔹 Supprime un seul exemplaire non équipé d'un groupe.
 func _delete_one(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
@@ -655,5 +686,5 @@ func _act_on_selection(action: Callable):
 
 # 🔹 Bloque les boutons du panneau de détails.
 func _block_action_buttons():
-	for button in [equip_button, fuse_button, delete_button]:
+	for button in [equip_button, fuse_button, lock_button, delete_button]:
 		button.disabled = true

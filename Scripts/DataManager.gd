@@ -26,6 +26,8 @@ var equipped_pets: Array[int] = []
 var max_equipped_pets: int = 0
 var team_presets: Dictionary = {}
 var new_slots: Dictionary = {}
+var locked_kinds: Dictionary = {}
+var can_lock_pets: bool = false
 
 var discovered_pets: Dictionary = {}
 var new_discoveries: Dictionary = {}
@@ -67,6 +69,12 @@ func load_state(state: Dictionary, is_new_session: bool):
 	var saved_teams = state.get("team_presets", {})
 	for preset in saved_teams:
 		team_presets[int(preset)] = saved_teams[preset]
+	can_lock_pets = state.has("locked_kinds")
+	locked_kinds = {}
+	var locked_pets = state.get("locked_kinds", {})
+	for pet_name in locked_pets:
+		for type_name in locked_pets[pet_name]:
+			locked_kinds[get_kind_key(pet_name, type_name)] = true
 	egg_index_status = state.index_rewards
 	auto_delete_filters = state.auto_delete_filters
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
@@ -150,6 +158,18 @@ func get_kind_key(pet_name: String, type_name: String) -> String:
 # 🔹 Retourne combien de pets d'une sorte le joueur possède, équipés compris.
 func get_owned_count(kind_key: String) -> int:
 	return _owned_counts.get(kind_key, 0)
+
+# 🔹 Indique si tous les pets d'une sorte sont verrouillés : ni supprimés, ni fusionnés.
+func is_kind_locked(kind_key: String) -> bool:
+	return locked_kinds.has(kind_key)
+
+# 🔹 Verrouille ou libère une sorte de pets, puis prévient l'interface.
+func set_kind_locked(kind_key: String, is_locked: bool):
+	if is_locked:
+		locked_kinds[kind_key] = true
+	else:
+		locked_kinds.erase(kind_key)
+	inventory_updated.emit()
 
 # 🔹 Note les sortes de pets que le joueur n'avait pas avant (badge « NEW » de l'inventaire), et oublie celles qu'il n'a plus.
 func _update_new_slots(owned_before: Dictionary):
