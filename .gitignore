@@ -17,3 +17,6 @@ export_presets.cfg
 
 # Serveur : dépôt Git séparé
 /server/
+
+# Adresse du serveur livrée avec le jeu (voir README)
+/server_address.json

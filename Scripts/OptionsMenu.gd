@@ -6,16 +6,14 @@ signal back_pressed
 signal graphic_settings_changed(quality_index)
 
 # --- Constantes ---
-const RESOLUTIONS = {
-	"1280x720": Vector2i(1280, 720),
-	"1920x1080": Vector2i(1920, 1080),
-	"2560x1440": Vector2i(2560, 1440),
-	"3840x2160": Vector2i(3840, 2160)
-}
+const DISPLAY_MODES = [
+	{"text": "Fenêtré", "mode": Window.MODE_WINDOWED},
+	{"text": "Fenêtré sans bordure", "mode": Window.MODE_FULLSCREEN},
+	{"text": "Plein écran", "mode": Window.MODE_EXCLUSIVE_FULLSCREEN}
+]
 
 # --- Références aux Nœuds ---
-@onready var resolution_button: OptionButton = %ResolutionButton
-@onready var fullscreen_checkbox: CheckBox = %FullscreenCheckbox
+@onready var display_mode_button: OptionButton = %DisplayModeButton
 @onready var quality_button: OptionButton = %QualityButton
 @onready var vsync_checkbox: CheckBox = %VsyncCheckbox
 @onready var fps_limit_button: OptionButton = %FpsLimitButton
@@ -27,8 +25,9 @@ var _is_loading_settings = false # Verrou pour éviter les signaux au chargement
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Initialise le menu, remplit les listes d'options et connecte les signaux.
+# 🔹 Initialise le menu, remplit les listes d'options et connecte les signaux (pas de mode d'affichage sur mobile).
 func _ready():
+	display_mode_button.get_parent().visible = not OS.has_feature("mobile")
 	_populate_option_buttons()
 	_connect_signals()
 	visibility_changed.connect(_on_visibility_changed)
@@ -40,20 +39,13 @@ func _on_visibility_changed():
 	if visible:
 		_load_and_display_settings()
 
-# 🔹 Modifie la résolution de la fenêtre.
-func _on_resolution_changed(index: int):
+# 🔹 Change le mode d'affichage sur l'écran où se trouve le jeu, après avoir retenu la taille de la fenêtre actuelle.
+func _on_display_mode_changed(index: int):
 	if _is_loading_settings: return
-	var selected_text = resolution_button.get_item_text(index)
-	var new_resolution = RESOLUTIONS[selected_text]
-	get_window().size = new_resolution
-	SaveManager.update_setting("display/resolution", new_resolution)
-
-# 🔹 Bascule le mode plein écran.
-func _on_fullscreen_toggled(is_on: bool):
-	if _is_loading_settings: return
-	var new_mode = Window.MODE_FULLSCREEN if is_on else Window.MODE_WINDOWED
-	get_window().mode = new_mode
-	SaveManager.update_setting("display/fullscreen_mode", new_mode)
+	var new_mode = DISPLAY_MODES[index].mode
+	SaveManager.save_options()
+	SaveManager.update_setting("display/window_mode", new_mode)
+	SaveManager.apply_window_mode(new_mode, get_window().current_screen)
 
 # 🔹 Modifie le préréglage de qualité graphique.
 func _on_quality_changed(index: int):
@@ -88,8 +80,8 @@ func _on_confirm_delete_toggled(is_on: bool):
 
 # 🔹 Remplit les listes déroulantes avec les options disponibles.
 func _populate_option_buttons():
-	for text in RESOLUTIONS:
-		resolution_button.add_item(text)
+	for display_mode in DISPLAY_MODES:
+		display_mode_button.add_item(display_mode.text)
 	quality_button.add_item("Basse")
 	quality_button.add_item("Moyenne")
 	quality_button.add_item("Haute")
@@ -101,29 +93,19 @@ func _populate_option_buttons():
 
 # 🔹 Connecte les signaux de tous les contrôles de l'interface utilisateur.
 func _connect_signals():
-	resolution_button.item_selected.connect(_on_resolution_changed)
-	fullscreen_checkbox.toggled.connect(_on_fullscreen_toggled)
+	display_mode_button.item_selected.connect(_on_display_mode_changed)
 	quality_button.item_selected.connect(_on_quality_changed)
 	vsync_checkbox.toggled.connect(_on_vsync_toggled)
 	fps_limit_button.item_selected.connect(_on_fps_limit_changed)
 	confirm_delete_checkbox.toggled.connect(_on_confirm_delete_toggled)
 	%BackButton.pressed.connect(func(): back_pressed.emit())
 
-# 🔹 Lit les valeurs depuis SaveManager et met à jour l'interface.
+# 🔹 Affiche l'état réel de la fenêtre et du moteur (mode d'affichage, VSync, FPS) et les autres paramètres enregistrés.
 func _load_and_display_settings():
 	_is_loading_settings = true
-	var current_res = SaveManager.load_setting("display/resolution", Vector2i(1920, 1080))
-	var current_res_text = "%dx%d" % [current_res.x, current_res.y]
-	for i in range(resolution_button.item_count):
-		if resolution_button.get_item_text(i) == current_res_text:
-			resolution_button.select(i)
-			break
-	var fullscreen_mode = SaveManager.load_setting("display/fullscreen_mode", Window.MODE_WINDOWED)
-	fullscreen_checkbox.button_pressed = (fullscreen_mode == Window.MODE_FULLSCREEN)
-	var vsync_mode = SaveManager.load_setting("display/vsync_mode", DisplayServer.VSYNC_DISABLED)
-	vsync_checkbox.button_pressed = (vsync_mode != DisplayServer.VSYNC_DISABLED)
-	var fps_limit = SaveManager.load_setting("display/fps_limit", 0)
-	var fps_text = "Illimité" if fps_limit == 0 else str(fps_limit)
+	display_mode_button.select(_get_display_mode_index(get_window().mode))
+	vsync_checkbox.button_pressed = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
+	var fps_text = "Illimité" if Engine.max_fps == 0 else str(Engine.max_fps)
 	for i in range(fps_limit_button.item_count):
 		if fps_limit_button.get_item_text(i) == fps_text:
 			fps_limit_button.select(i)
@@ -132,3 +114,10 @@ func _load_and_display_settings():
 	confirm_delete_checkbox.button_pressed = SaveManager.load_setting("gameplay/confirm_delete", true)
 	await get_tree().process_frame
 	_is_loading_settings = false
+
+# 🔹 Retourne l'entrée de la liste qui correspond au mode réel de la fenêtre (agrandie ou réduite comptent comme fenêtré).
+func _get_display_mode_index(window_mode: int) -> int:
+	for i in range(DISPLAY_MODES.size()):
+		if DISPLAY_MODES[i].mode == window_mode:
+			return i
+	return 0

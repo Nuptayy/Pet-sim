@@ -14,7 +14,6 @@ const TOAST_FADE_DURATION = 0.5
 @onready var pause_menu = %PauseMenu
 @onready var hatching_logic: Node = %HatchingLogic
 @onready var hatching_animation_scene: Node3D = %HatchingAnimation
-@onready var debug_menu = %DebugMenu
 @onready var coins_label: Label = %HatchingScreen.find_child("CoinsLabel", true)
 @onready var gems_label: Label = %HatchingScreen.find_child("GemsLabel", true)
 @onready var index_notification_badge = %HatchingScreen.find_child("NotificationBadge", true)
@@ -28,8 +27,7 @@ var _toast_tween: Tween
 
 # 🔹 Initialise la scène principale, connecte tous les systèmes et définit l'état de départ.
 func _ready():
-	Backend.start_session()
-	hatching_logic.NumberOfEggMax = DataManager.get_hatch_max(hatching_logic.base_hatch_max)
+	hatching_logic.NumberOfEggMax = DataManager.get_hatch_max()
 	hatching_logic.camera = hatching_animation_scene.get_node("Camera3D")
 	hatching_logic.egg_grid_container = hatching_animation_scene.get_node("EggGridContainer")
 	hatching_logic.viewport_container = get_viewport()
@@ -59,14 +57,12 @@ func _ready():
 func _process(_delta: float):
 	_update_hud_coins()
 
-# 🔹 Gère les entrées clavier globales du joueur (pause, inventaire, raccourcis).
+# 🔹 Gère les entrées clavier globales du joueur (pause, inventaire, raccourcis), sauf pendant une coupure du serveur.
 func _input(event: InputEvent):
-	if Backend.is_debug_allowed() and event.is_action_pressed("toggle_debug_menu"):
-		debug_menu.toggle_menu(not debug_menu.visible)
+	if not Backend.get_connection_trouble().is_empty():
 		return
-	if event.is_action_pressed("ui_cancel"):
-		if not debug_menu.visible:
-			toggle_pause()
+	if event.is_action_pressed("pause"):
+		toggle_pause()
 		return
 	if get_tree().paused:
 		return
@@ -87,13 +83,6 @@ func _input(event: InputEvent):
 		on_hatch_requested(selected_egg, hatching_logic.NumberOfEggMax)
 	elif event.is_action_pressed("toggle_auto"):
 		on_hatch_requested(selected_egg, -1)
-
-# 🔹 Gère les notifications du système d'exploitation, comme la fermeture de la fenêtre.
-func _notification(what: int):
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		get_tree().set_meta("offline_rewards_calculated", false)
-		SaveManager.save_all()
-		get_tree().quit()
 
 
 # --- Gestion de l'État du Jeu et de la Pause ---
@@ -131,8 +120,7 @@ func toggle_pause():
 func on_return_to_main_menu():
 	hatching_logic.auto_hatch_enabled = false
 	get_tree().paused = false
-	get_tree().set_meta("offline_rewards_calculated", false)
-	SaveManager.save_all()
+	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
 # 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion.
@@ -155,7 +143,7 @@ func on_hatch_requested(egg_name: String, count: int):
 
 # 🔹 Met à jour les éléments de jeu qui dépendent des améliorations permanentes.
 func _on_upgrades_changed():
-	hatching_logic.NumberOfEggMax = DataManager.get_hatch_max(hatching_logic.base_hatch_max)
+	hatching_logic.NumberOfEggMax = DataManager.get_hatch_max()
 	hatching_screen.setup(hatching_logic)
 
 

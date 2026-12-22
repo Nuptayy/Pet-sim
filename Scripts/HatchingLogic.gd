@@ -9,9 +9,9 @@ signal animation_finished
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
 const POP_SCALE_BY_ORDER = [1.0, 1.30, 1.55, 1.80, 2.10]
-const SHAKE_DURATION = 0.5
-const REVEAL_DURATION = 0.25
-const END_PAUSE_DURATION = 0.25
+const SHAKE_SHARE = 0.5
+const REVEAL_SHARE = 0.25
+const END_PAUSE_SHARE = 0.25
 const POP_GROW_DURATION = 0.18
 const POP_SHRINK_DURATION = 0.22
 const NAME_LABEL_FONT_SIZE = 48
@@ -20,7 +20,6 @@ const NAME_LABEL_PIXELS_PER_EGG = 300.0
 const NAME_LABEL_DROP_RATIO = 0.72
 
 # --- Paramètres de Jeu ---
-@export var base_hatch_max: int = 12
 @export var global_egg_scale_multiplier: float = 0.5
 
 # --- État Interne ---
@@ -80,9 +79,9 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 		return false
 	animation_started.emit()
 	_cleanup_previous_instances()
-	_place_eggs_on_grid(result.pets, GameConfig.get_egg_definition(egg_name).model)
+	_place_eggs_on_grid(result.pets, GameConfig.get_egg_scene(egg_name))
 	await _play_hatch_animation()
-	await _wait(END_PAUSE_DURATION / _get_safe_speed())
+	await _wait(END_PAUSE_SHARE * _get_cycle_duration())
 	_cleanup_previous_instances()
 	is_hatching = false
 	if not from_auto_hatch:
@@ -129,7 +128,7 @@ func _play_hatch_animation():
 	if active_hatch_instances.is_empty():
 		return
 	var safe_speed = _get_safe_speed()
-	var shake_duration = SHAKE_DURATION / safe_speed
+	var shake_duration = SHAKE_SHARE * _get_cycle_duration()
 	var elapsed_time = 0.0
 	while elapsed_time < shake_duration:
 		if not get_tree().paused:
@@ -142,7 +141,7 @@ func _play_hatch_animation():
 	for instance in active_hatch_instances:
 		if is_instance_valid(instance.node):
 			_reveal_pet(instance.node, instance.pet_data, safe_speed)
-	await _wait(REVEAL_DURATION / safe_speed)
+	await _wait(REVEAL_SHARE * _get_cycle_duration())
 
 # 🔹 Remplace un œuf par le modèle du pet tiré, avec son effet et sa croix d'auto-delete.
 func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
@@ -200,6 +199,10 @@ func _play_pop_animation(pet_node: Node3D, type_order: int, safe_speed: float):
 # 🔹 Retourne la vitesse d'éclosion, jamais inférieure à 1.
 func _get_safe_speed() -> float:
 	return max(DataManager.get_total_speed_boost(), 1.0)
+
+# 🔹 Retourne la durée d'une ouverture complète, en secondes (le serveur refuse les ouvertures plus rapides).
+func _get_cycle_duration() -> float:
+	return GameConfig.hatch_cycle_seconds / _get_safe_speed()
 
 # 🔹 Attend une durée en secondes, en respectant la pause du jeu.
 func _wait(duration: float):

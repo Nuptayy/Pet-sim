@@ -19,11 +19,11 @@ var egg_panels: Array[PanelContainer] = []
 
 # --- Méthodes Publiques ---
 
-# 🔹 Construit ou reconstruit la liste des panneaux d'œufs disponibles.
+# 🔹 Construit ou reconstruit la liste des panneaux des œufs en vente.
 func setup(hatching_logic_node: Node):
 	PetVisuals.clear_children(egg_list_container)
 	egg_panels.clear()
-	for egg_def in GameConfig.EGG_DEFINITIONS:
+	for egg_def in GameConfig.egg_definitions.filter(func(egg): return egg.available):
 		var panel = EGG_PANEL_SCENE.instantiate()
 		egg_list_container.add_child(panel)
 		panel.setup(egg_def, hatching_logic_node.NumberOfEggMax)

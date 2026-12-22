@@ -63,6 +63,7 @@ var _slots_by_key: Dictionary = {}
 var _mass_delete_mode: bool = false
 var _mass_selection: Dictionary = {}
 var _mass_active_key: String = ""
+var _is_waiting: bool = false
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -203,17 +204,17 @@ func _on_equip_pressed():
 		_selected_equipped_id = NO_PET_ID
 		if not pet_instance.is_empty():
 			_selected_group_key = _make_group_key(pet_instance)
-		await Backend.unequip_pet(pet_id)
+		await _act_on_selection(Backend.unequip_pet.bind(pet_id))
 		return
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if not pet_group.is_empty():
-		await Backend.equip_pet(pet_group.first_id)
+		await _act_on_selection(Backend.equip_pet.bind(pet_group.first_id))
 
 # 🔹 Fusionne 10 pets du groupe sélectionné.
 func _on_fuse_pressed():
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if not pet_group.is_empty():
-		await Backend.fuse_pets(pet_group.first_id)
+		await _act_on_selection(Backend.fuse_pets.bind(pet_group.first_id))
 
 # 🔹 Lance la fusion en cascade de tout l'inventaire.
 func _on_fuse_all_pressed():
@@ -484,7 +485,7 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	var count_text = "Équipé" if is_equipped else "x%d" % count_owned
 	pet_name_label.text = "%s (%s) [%s]" % [pet_data.base_name, pet_data.type.name, count_text]
 	rarity_label.text = rarity_name
-	rarity_label.add_theme_color_override("font_color", GameConfig.RARITIES[rarity_name].color)
+	rarity_label.add_theme_color_override("font_color", GameConfig.rarities[rarity_name].color)
 	chance_label.text = "(%s)" % NumberFormat.format_chance(GameConfig.get_combined_chance(pet_data))
 	coin_boost_label.text = "Coin Boost: x%s" % pet_data.stats.CoinBoost
 	luck_boost_label.text = "Luck Boost: x%s" % pet_data.stats.LuckBoost
@@ -492,6 +493,8 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	_update_equip_button_state(is_equipped)
 	_update_fuse_button_state(pet_data, count_owned, is_equipped)
 	delete_button.disabled = is_equipped
+	if _is_waiting:
+		_block_action_buttons()
 	_update_details_model(pet_data)
 
 # 🔹 Règle le bouton Equip / Unequip selon la sélection et les places libres.
@@ -512,8 +515,8 @@ func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipp
 		fuse_button.text = "Max Type"
 		fuse_button.disabled = true
 		return
-	fuse_button.text = "Fuse: %d/%d" % [count_owned, GameConfig.FUSION_REQUIRED_AMOUNT]
-	fuse_button.disabled = count_owned < GameConfig.FUSION_REQUIRED_AMOUNT
+	fuse_button.text = "Fuse: %d/%d" % [count_owned, GameConfig.fusion_required_amount]
+	fuse_button.disabled = count_owned < GameConfig.fusion_required_amount
 
 # 🔹 Affiche le modèle 3D du pet sélectionné, sans le recréer s'il est déjà affiché.
 func _update_details_model(pet_data: Dictionary):
@@ -599,4 +602,19 @@ func _delete_one(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
 	if pet_group.is_empty():
 		return
-	await Backend.delete_pets([pet_group.first_id])
+	await _act_on_selection(Backend.delete_pets.bind([pet_group.first_id]))
+
+# 🔹 Envoie une action sur le pet affiché. Ses boutons sont bloqués jusqu'au redessin qui suit la réponse : un deuxième clic viserait le même pet.
+func _act_on_selection(action: Callable):
+	if _is_waiting:
+		return
+	_is_waiting = true
+	_block_action_buttons()
+	await action.call()
+	_is_waiting = false
+	request_redraw()
+
+# 🔹 Bloque les boutons du panneau de détails.
+func _block_action_buttons():
+	for button in [equip_button, fuse_button, delete_button]:
+		button.disabled = true

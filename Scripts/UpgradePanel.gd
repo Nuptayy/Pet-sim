@@ -20,16 +20,16 @@ func _ready():
 # 🔹 Configure le panneau avec les données d'une amélioration spécifique.
 func setup(upgrade_id: String):
 	_upgrade_id = upgrade_id
-	var upgrade_def = GameConfig.GEM_UPGRADES[upgrade_id]
+	var upgrade_def = GameConfig.gem_upgrades[upgrade_id]
 	%UpgradeNameLabel.text = upgrade_def.name
 	tooltip_text = upgrade_def.description
 	refresh()
 
 # 🔹 Met à jour le niveau, le coût et l'état du bouton d'achat.
 func refresh():
-	if not GameConfig.GEM_UPGRADES.has(_upgrade_id):
+	if not GameConfig.gem_upgrades.has(_upgrade_id):
 		return
-	var max_level = GameConfig.GEM_UPGRADES[_upgrade_id].max_level
+	var max_level = GameConfig.gem_upgrades[_upgrade_id].max_level
 	var current_level = DataManager.get_upgrade_level(_upgrade_id)
 	if GameConfig.is_upgrade_maxed(_upgrade_id, current_level):
 		%LevelLabel.text = "Niveau MAX"

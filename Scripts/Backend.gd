@@ -1,110 +1,429 @@
 # Backend.gd
+# Tout ce que le jeu demande au serveur : la connexion, la partie et chaque action du joueur.
+# Le serveur décide (prix, tirages, gains) ; sa réponse est ensuite recopiée dans DataManager pour l'affichage.
 extends Node
 
+# --- Signaux ---
+signal _turn_ended
+
 # --- Constantes ---
-const LocalBackend = preload("res://Scripts/LocalBackend.gd")
+const ServerConnection = preload("res://Scripts/ServerConnection.gd")
+const ModelLibrary = preload("res://Scripts/ModelLibrary.gd")
+const PetIconCache = preload("res://Scripts/PetIconCache.gd")
+const CONNECTION_OVERLAY_SCENE = preload("res://Scenes/ConnectionOverlay.tscn")
+const BOOT_SCENE_PATH = "res://Scenes/Boot.tscn"
+const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
+const HEARTBEAT_INTERVAL_MS = 60000
+const QUIT_TIMEOUT_MS = 1500
+const MAX_HATCH_ATTEMPTS = 5
+const MAX_DELETED_PETS = 5000
+
+# Messages montrés pour les erreurs du serveur. Les autres viennent d'un bouton cliqué trop tard : rien à dire.
+const ERROR_MESSAGES = {
+	"inventory_full": "Inventaire plein !",
+	"not_enough_coins": "Pas assez de Coins !",
+	"not_enough_gems": "Pas assez de Gems !",
+	"team_full": "Équipe pleine !",
+	"team_locked": "L'équipe est bloquée pendant une ouverture.",
+	"no_pets": "Aucun pet à équiper.",
+	"nothing_to_fuse": "Rien à fusionner.",
+	"egg_unavailable": "Cet œuf n'est plus en vente.",
+	"server_error": "Erreur du serveur, réessaie plus tard."
+}
 
 # --- État Interne ---
-var _implementation: Node
+var _server: Node
+var _is_playing: bool = false
+var _is_quitting: bool = false
+var _is_busy: bool = false
+var _is_acting: bool = false
+var _revision: int = 0
+var _progress: Dictionary = {}
+var _answered_at_ms: int = 0
+var _offline_summary: Dictionary = {}
 
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Crée l'implémentation qui exécute réellement les actions du joueur.
+# 🔹 Crée la connexion au serveur, l'écran de coupure et le timer d'une seconde, actifs aussi pendant la pause.
 func _ready():
-	_implementation = LocalBackend.new()
-	_implementation.name = "Implementation"
-	add_child(_implementation)
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
+	_server = ServerConnection.new()
+	add_child(_server)
+	add_child(CONNECTION_OVERLAY_SCENE.instantiate())
+	var timer = Timer.new()
+	timer.autostart = true
+	timer.timeout.connect(_on_one_second_tick)
+	add_child(timer)
+
+# 🔹 Ferme le jeu proprement quand le joueur clique sur la croix de la fenêtre.
+func _notification(what: int):
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		quit()
 
 
-# --- Session ---
+# --- Lancement et Fermeture ---
 
-# 🔹 Démarre la progression du joueur (gains passifs actifs).
-func start_session():
-	DataManager.progression_is_active = true
+# 🔹 Charge la configuration du serveur, et télécharge les modèles 3D manquants. on_step reçoit le texte de chaque étape.
+func connect_to_server(on_step: Callable) -> Dictionary:
+	_is_playing = false
+	await _take_turn()
+	var result = await _load_config(on_step)
+	_end_turn()
+	return result
 
-# 🔹 Met la progression du joueur en veille (menus).
-func stop_session():
-	DataManager.progression_is_active = false
+# 🔹 Charge la partie du joueur connecté. « login_required » : il doit d'abord se connecter.
+func load_game() -> Dictionary:
+	await _take_turn()
+	var result = await _load_state()
+	_is_playing = result.ok
+	_end_turn()
+	return result
+
+# 🔹 Enregistre les options et ferme le jeu, après avoir demandé au serveur de payer les dernières secondes (sans attendre longtemps).
+func quit():
+	if _is_quitting:
+		get_tree().quit()
+		return
+	_is_quitting = true
+	SaveManager.save_options()
+	if _is_playing and get_connection_trouble().is_empty():
+		_beat()
+	# Même hors d'une partie : la requête en cours peut apporter de nouveaux jetons de connexion.
+	var deadline = Time.get_ticks_msec() + QUIT_TIMEOUT_MS
+	while _is_busy and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	get_tree().quit()
+
+# 🔹 Retourne ce qui bloque la connexion, ou une chaîne vide si tout va bien.
+func get_connection_trouble() -> String:
+	return _server.get_trouble()
+
+# 🔹 Relance tout de suite la requête en attente.
+func retry_now():
+	_server.retry_now()
+
+# 🔹 Retourne une seule fois le résumé de l'absence payée par le serveur (vide s'il n'y a rien à montrer).
+func take_offline_summary() -> Dictionary:
+	var summary = _offline_summary
+	_offline_summary = {}
+	return summary
+
+# 🔹 Prévient le serveur que le joueur a vu le résumé d'une absence : il ne sera plus renvoyé.
+func mark_offline_summary_seen(summary: Dictionary):
+	await _take_turn()
+	await _look("/v1/offline/seen", {"seconds": int(summary.seconds)})
+	_end_turn()
+
+
+# --- Compte ---
+
+# 🔹 Indique si ce PC garde une connexion enregistrée.
+func has_saved_login() -> bool:
+	return _server.has_saved_login()
+
+# 🔹 Retourne une seule fois la raison d'une déconnexion décidée par le serveur (vide sinon).
+func take_lost_session_error() -> String:
+	return _server.take_lost_session_error()
+
+# 🔹 Connecte le joueur à son compte.
+func login(pseudo: String, password: String) -> Dictionary:
+	return await _in_turn(_server.login.bind(pseudo, password))
+
+# 🔹 Crée un compte et connecte le joueur.
+func register(pseudo: String, email: String, password: String) -> Dictionary:
+	return await _in_turn(_server.register.bind(pseudo, email, password))
+
+# 🔹 Retourne le pseudo du joueur connecté, tel qu'il l'a écrit à l'inscription.
+func get_account() -> Dictionary:
+	return _check_login(await _in_turn(_server.play.bind(HTTPClient.METHOD_GET, "/v1/account")))
+
+# 🔹 Change le mot de passe du joueur connecté.
+func change_password(old_password: String, new_password: String) -> Dictionary:
+	return _check_login(await _in_turn(_server.change_password.bind(old_password, new_password)))
+
+# 🔹 Supprime le compte du joueur, puis revient à l'écran de connexion.
+func delete_account(password: String) -> Dictionary:
+	var result = await _in_turn(_server.delete_account.bind(password))
+	if result.ok:
+		_leave_game(LOGIN_SCENE_PATH)
+	return _check_login(result)
+
+# 🔹 Paie les dernières secondes, déconnecte ce PC, puis revient à l'écran de connexion. Un seul essai : une coupure ne bloque pas le départ.
+func logout():
+	_server.set_insisting(false)
+	await _beat()
+	_is_playing = false
+	await _in_turn(_server.logout)
+	_server.set_insisting(true)
+	_leave_game(LOGIN_SCENE_PATH)
+
+# 🔹 Quitte la partie si la connexion de ce PC n'est plus la bonne, puis retourne le résultat.
+func _check_login(result: Dictionary) -> Dictionary:
+	var error = result.get("error", "")
+	if error == "login_required":
+		_leave_game(LOGIN_SCENE_PATH)
+	elif error == "login_changed":
+		_leave_game(BOOT_SCENE_PATH)
+	return result
 
 
 # --- Actions du Joueur ---
 
 # 🔹 Ouvre des œufs et retourne les pets tirés.
 func hatch(egg_name: String, count: int) -> Dictionary:
-	return _deliver(await _implementation.hatch(egg_name, count))
+	var result = {}
+	for i in range(MAX_HATCH_ATTEMPTS):
+		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch)
+		if result.get("error", "") != "too_fast":
+			break
+		await get_tree().create_timer(GameConfig.hatch_cycle_seconds / DataManager.get_total_speed_boost()).timeout
+	if result.ok:
+		result.pets = result.pets.map(func(pet): return {
+			"base_name": pet.species,
+			"type": GameConfig.get_type_by_name(pet.type),
+			"to_be_deleted": pet.pet_id == null
+		})
+	return result
 
 # 🔹 Équipe un pet.
 func equip_pet(pet_id: int) -> Dictionary:
-	return _deliver(await _implementation.equip_pet(pet_id))
+	return await _act("/v1/team/equip", {"pet_id": pet_id}, _apply_team)
 
 # 🔹 Déséquipe un pet.
 func unequip_pet(pet_id: int) -> Dictionary:
-	return _deliver(await _implementation.unequip_pet(pet_id))
+	return await _act("/v1/team/unequip", {"pet_id": pet_id}, _apply_team)
 
 # 🔹 Déséquipe tous les pets de l'équipe.
 func unequip_all_pets() -> Dictionary:
-	return _deliver(await _implementation.unequip_all_pets())
+	return await _act("/v1/team/unequip-all", {}, _apply_team)
 
 # 🔹 Remplace l'équipe par les meilleurs pets pour une stat (CoinBoost, LuckBoost, GemBoost).
 func equip_best_pets(stat_name: String) -> Dictionary:
-	return _deliver(await _implementation.equip_best_pets(stat_name))
+	return await _act("/v1/team/equip-best", {"stat_name": stat_name}, _apply_team)
 
-# 🔹 Fusionne 10 pets identiques à partir de l'un d'eux.
+# 🔹 Fusionne des pets identiques à partir de l'un d'eux.
 func fuse_pets(base_pet_id: int) -> Dictionary:
-	return _deliver(await _implementation.fuse_pets(base_pet_id))
+	return await _act("/v1/pets/fuse", {"pet_id": base_pet_id}, _apply_fusion)
 
 # 🔹 Fusionne en cascade tous les pets non équipés.
 func fuse_all_pets() -> Dictionary:
-	return _deliver(await _implementation.fuse_all_pets())
+	return await _act("/v1/pets/fuse-all", {}, _apply_fusion)
 
-# 🔹 Supprime des pets de l'inventaire.
+# 🔹 Supprime des pets de l'inventaire, en plusieurs requêtes s'il y en a beaucoup.
 func delete_pets(pet_ids: Array) -> Dictionary:
-	return _deliver(await _implementation.delete_pets(pet_ids))
+	var result = {"ok": true}
+	for start in range(0, pet_ids.size(), MAX_DELETED_PETS):
+		result = await _act("/v1/pets/delete", {"pet_ids": pet_ids.slice(start, start + MAX_DELETED_PETS)}, _apply_deletion)
+		if not result.ok:
+			break
+	return result
 
 # 🔹 Achète un niveau d'amélioration.
 func buy_upgrade(upgrade_id: String) -> Dictionary:
-	return _deliver(await _implementation.buy_upgrade(upgrade_id))
+	return await _act("/v1/upgrades/buy", {"upgrade_id": upgrade_id}, _apply_upgrade)
 
 # 🔹 Réclame une récompense d'index.
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:
-	return _deliver(await _implementation.claim_index_reward(egg_name, type_name))
+	return await _act("/v1/index/claim", {"egg_name": egg_name, "type_name": type_name}, _apply_index_reward)
 
-# 🔹 Remplace les filtres d'auto-delete d'un œuf.
+# 🔹 Remplace les filtres d'auto-delete d'un œuf (rareté -> liste de types).
 func set_auto_delete_filters(egg_name: String, filters: Dictionary) -> Dictionary:
-	return _deliver(await _implementation.set_auto_delete_filters(egg_name, filters))
+	return await _act("/v1/settings/auto-delete", {"egg_name": egg_name, "filters": filters},
+		func(_answer): DataManager.auto_delete_filters[egg_name] = filters)
 
 # 🔹 Définit l'œuf ouvert pendant que le jeu est fermé.
 func set_offline_hatch_target(egg_name: String) -> Dictionary:
-	return _deliver(await _implementation.set_offline_hatch_target(egg_name))
-
-# 🔹 Récupère les récompenses hors ligne en attente.
-func get_pending_offline_rewards() -> Dictionary:
-	return _deliver(await _implementation.get_pending_offline_rewards())
-
-# 🔹 Réclame les récompenses hors ligne en attente.
-func claim_offline_rewards() -> Dictionary:
-	return _deliver(await _implementation.claim_offline_rewards())
+	return await _act("/v1/settings/offline-target", {"egg_name": egg_name},
+		func(_answer): DataManager.offline_hatch_target = egg_name)
 
 
-# --- Débogage ---
+# --- Réponses des Actions ---
 
-# 🔹 Indique si le menu debug et ses commandes de triche sont autorisés.
-func is_debug_allowed() -> bool:
-	return GameConfig.DEBUG_MENU_FOR_EVERYONE or OS.is_debug_build()
+# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro).
+func _apply_hatch(answer: Dictionary):
+	var added = {}
+	for pet in answer.pets:
+		if pet.pet_id != null:
+			added.get_or_add(pet.species, {}).get_or_add(pet.type, []).append(pet.pet_id)
+	DataManager.apply_inventory_change([], added)
+	_apply_discoveries(answer)
 
-# 🔹 Exécute une commande de triche, si le debug est autorisé.
-func debug(command: String, arguments: Array = []) -> Dictionary:
-	var method_name = "debug_" + command
-	if not is_debug_allowed() or not _implementation.has_method(method_name):
-		return {"ok": false, "error": "debug_unavailable", "message": ""}
-	return _deliver(await _implementation.callv(method_name, arguments))
+# 🔹 Remplace l'équipe par celle du serveur.
+func _apply_team(answer: Dictionary):
+	DataManager.set_equipped_pets(answer.team)
+
+# 🔹 Remplace les pets fusionnés par ceux obtenus.
+func _apply_fusion(answer: Dictionary):
+	DataManager.apply_inventory_change(answer.removed, answer.added)
+	_apply_discoveries(answer)
+
+# 🔹 Retire les pets supprimés.
+func _apply_deletion(answer: Dictionary):
+	DataManager.apply_inventory_change(answer.removed, {})
+
+# 🔹 Enregistre le nouveau niveau d'une amélioration.
+func _apply_upgrade(answer: Dictionary):
+	DataManager.set_upgrade_level(answer.upgrade_id, int(answer.level))
+
+# 🔹 Note une récompense d'index comme réclamée, et recalcule la chance qu'elle a pu donner.
+func _apply_index_reward(answer: Dictionary):
+	DataManager.set_index_status(answer.egg_name, answer.type_name, "claimed")
+	DataManager.recalculate_stats_from_upgrades()
+
+# 🔹 Note les pets découverts et les récompenses d'index devenues prêtes.
+func _apply_discoveries(answer: Dictionary):
+	for discovery in answer.discoveries:
+		DataManager.mark_discovered(discovery[0], discovery[1])
+	for reward in answer.index_ready:
+		DataManager.set_index_status(reward[0], reward[1], "ready_to_claim")
 
 
-# --- Méthodes Internes ---
+# --- Échanges avec le Serveur ---
 
-# 🔹 Affiche le message d'un échec au joueur, puis retourne le résultat tel quel.
-func _deliver(result: Dictionary) -> Dictionary:
-	if not result.ok and not result.get("message", "").is_empty():
-		DataManager.notify(result.message)
+# 🔹 Envoie une action, recopie son effet dans DataManager avec apply_answer, et montre un message si elle est refusée.
+func _act(path: String, body: Dictionary, apply_answer: Callable) -> Dictionary:
+	await _take_turn()
+	if not _is_playing:
+		_end_turn()
+		return {"ok": false, "error": "not_playing"}
+	# Le même numéro repart avec chaque nouvel essai : si la réponse s'est perdue, l'action n'est faite qu'une fois.
+	body["request_id"] = Crypto.new().generate_random_bytes(16).hex_encode()
+	_is_acting = true
+	var answer = await _server.play(HTTPClient.METHOD_POST, path, body)
+	await _settle(answer, 1 if answer.ok else 0, apply_answer)
+	_is_acting = false
+	_end_turn()
+	if not _is_playing:
+		return {"ok": false, "error": "not_playing"}
+	if not answer.ok and ERROR_MESSAGES.has(answer.error):
+		DataManager.notify(ERROR_MESSAGES[answer.error])
+	return answer
+
+# 🔹 Envoie une requête qui ne change pas la partie : seul le temps écoulé est payé.
+func _look(path: String, body: Dictionary = {}):
+	if _is_playing:
+		await _settle(await _server.play(HTTPClient.METHOD_POST, path, body), 0)
+
+# 🔹 Signe de vie : les gains restent des gains en ligne, et les compteurs reviennent à jour.
+func _beat():
+	await _take_turn()
+	await _look("/v1/heartbeat")
+	_end_turn()
+
+# 🔹 Range une réponse. Si la révision n'avance pas de revision_step, la partie a changé sans nous (absence
+# payée, autre appareil) : elle est rechargée en entier au lieu d'appliquer seulement l'effet de l'action.
+func _settle(answer: Dictionary, revision_step: int, apply_answer: Callable = Callable()):
+	_check_login(answer)
+	if not answer.has("revision"):
+		return
+	if _is_config_outdated(answer):
+		_leave_game(BOOT_SCENE_PATH)
+		return
+	var is_in_step = int(answer.revision) == _revision + revision_step
+	_revision = int(answer.revision)
+	if not is_in_step:
+		var result = await _load_state()
+		if not result.ok:
+			_leave_game(BOOT_SCENE_PATH)
+		return
+	if answer.ok and apply_answer.is_valid():
+		apply_answer.call(answer)
+	_keep_progress(answer.player)
+
+# 🔹 Demande la configuration, puis les modèles 3D qui manquent sur ce PC.
+func _load_config(on_step: Callable) -> Dictionary:
+	on_step.call("Connexion au serveur...")
+	var config = await _server.fetch_config()
+	if GameConfig.is_client_outdated(config):
+		return {"ok": false, "error": "client_outdated"}
+	if not GameConfig.apply(config):
+		return {"ok": false, "error": "server_error"}
+	PetIconCache.clear()
+	var missing = ModelLibrary.prepare(GameConfig.models)
+	for i in range(missing.size()):
+		on_step.call("Téléchargement des modèles 3D (%d/%d)..." % [i + 1, missing.size()])
+		var sha256 = GameConfig.models[missing[i]].sha256
+		# Un modèle qui manque n'empêche pas de jouer : le modèle de remplacement s'affiche.
+		if not ModelLibrary.store(missing[i], GameConfig.models[missing[i]], await _server.download_model(sha256)):
+			printerr("Modèle 3D non téléchargé : ", missing[i])
+	return {"ok": true}
+
+# 🔹 Demande la partie complète et remplace celle affichée.
+func _load_state() -> Dictionary:
+	var state = await _server.play(HTTPClient.METHOD_GET, "/v1/state")
+	if not state.ok:
+		return state
+	if _is_config_outdated(state):
+		return {"ok": false, "error": "config_changed"}
+	_revision = int(state.revision)
+	DataManager.load_state(state)
+	_keep_progress(state.player)
+	_offline_summary = {} if state.offline_summary == null else state.offline_summary
+	return {"ok": true}
+
+# 🔹 Indique si le serveur utilise une autre configuration que celle chargée au lancement.
+func _is_config_outdated(answer: Dictionary) -> bool:
+	return int(answer.get("config_version", GameConfig.version)) != GameConfig.version
+
+# 🔹 Quitte la partie pour un écran de lancement, même si le jeu était en pause.
+func _leave_game(scene_path: String):
+	_is_playing = false
+	get_tree().paused = false
+	get_tree().change_scene_to_file(scene_path)
+
+
+# --- Tour de Parole ---
+
+# 🔹 Attend la fin de l'échange en cours : une seule requête à la fois, pour que les révisions se suivent.
+func _take_turn():
+	while _is_busy:
+		await _turn_ended
+	_is_busy = true
+
+# 🔹 Laisse passer la requête suivante.
+func _end_turn():
+	_is_busy = false
+	_turn_ended.emit()
+
+# 🔹 Exécute une requête à son tour et retourne son résultat.
+func _in_turn(request: Callable):
+	await _take_turn()
+	var result = await request.call()
+	_end_turn()
 	return result
+
+
+# --- Gains Affichés ---
+
+# 🔹 Garde les compteurs du serveur, point de départ des gains affichés jusqu'à la prochaine réponse.
+func _keep_progress(progress: Dictionary):
+	_progress = progress
+	_answered_at_ms = Time.get_ticks_msec()
+	DataManager.set_progress(progress)
+	DataManager.set_rarest_pet(progress.rarest_pet)
+
+# 🔹 Chaque seconde : fait avancer les gains affichés, et envoie un signe de vie si le jeu n'a rien demandé depuis une minute.
+func _on_one_second_tick():
+	if not _is_playing:
+		return
+	# Pendant une action, les gains attendent la réponse : le serveur a peut-être déjà changé l'équipe.
+	if not _is_acting:
+		_show_estimated_progress()
+	if not _is_busy and Time.get_ticks_msec() - _answered_at_ms >= HEARTBEAT_INTERVAL_MS:
+		_beat()
+
+# 🔹 Affiche les gains depuis la dernière réponse du serveur. Il paie aussi min_offline_seconds en entier avant de compter une absence,
+# donc le vrai total n'est pas plus petit, même après une coupure (sauf si une autre fenêtre du jeu a changé l'équipe).
+func _show_estimated_progress():
+	var elapsed = minf((Time.get_ticks_msec() - _answered_at_ms) / 1000.0, GameConfig.min_offline_seconds)
+	var earned_coins = DataManager.get_coins_per_second() * elapsed
+	var earned_gems = floori(DataManager.get_gems_per_second() * elapsed)
+	var estimate = _progress.duplicate()
+	estimate.coins += earned_coins
+	estimate.total_coins_earned += earned_coins
+	estimate.gems += earned_gems
+	estimate.total_gems_earned += earned_gems
+	estimate.time_played += elapsed
+	DataManager.set_progress(estimate)

@@ -45,7 +45,7 @@ func _on_continue_pressed():
 	hide()
 	continue_game.emit()
 
-# 🔹 Gère l'action du bouton "Save and Exit".
+# 🔹 Gère l'action du bouton "Main menu".
 func _on_return_to_menu_pressed():
 	return_to_main_menu.emit()
 

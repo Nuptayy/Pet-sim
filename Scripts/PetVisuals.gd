@@ -15,7 +15,7 @@ static var _silhouette_material: StandardMaterial3D
 
 # 🔹 Instancie le modèle 3D d'un pet avec l'effet de son type, sur la couche de rendu donnée.
 static func create_pet_model(pet_base_name: String, type_info: Dictionary, render_layer: int) -> Node3D:
-	var model: Node3D = GameConfig.PET_DEFINITIONS[pet_base_name].model.instantiate()
+	var model: Node3D = GameConfig.get_pet_model(pet_base_name).instantiate()
 	set_render_layer(model, render_layer)
 	apply_type_effect(model, type_info)
 	return model
@@ -31,9 +31,7 @@ static func clear_children(parent: Node):
 
 # 🔹 Applique le shader du type de pet en surcouche sur tous les meshes du modèle.
 static func apply_type_effect(model: Node, type_info: Dictionary):
-	if type_info.is_empty() or type_info.get("effect_type", "none") != "shader":
-		return
-	var material = _get_effect_material(type_info.value)
+	var material = _get_effect_material(type_info.get("shader", ""))
 	if material:
 		_set_overlay_recursive(model, material)
 
@@ -55,9 +53,9 @@ static func set_render_layer(node: Node, layer_number: int):
 
 # --- Méthodes Internes ---
 
-# 🔹 Retourne le matériau partagé d'un shader d'effet, créé au premier appel.
-static func _get_effect_material(shader_path) -> ShaderMaterial:
-	if not (shader_path is String and shader_path.begins_with("res://")):
+# 🔹 Retourne le matériau partagé d'un shader d'effet, créé au premier appel, ou null pour un type sans effet.
+static func _get_effect_material(shader_path: String) -> ShaderMaterial:
+	if shader_path.is_empty():
 		return null
 	if not _effect_materials.has(shader_path):
 		var shader = load(shader_path) as Shader

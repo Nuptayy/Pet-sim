@@ -21,6 +21,21 @@ func _ready():
 	close_button.pressed.connect(func(): close_requested.emit())
 	visibility_changed.connect(_on_visibility_changed)
 
+# 🔹 Tab passe au type suivant, Maj+Tab au précédent (en boucle).
+func _input(event: InputEvent):
+	if not is_visible_in_tree() or get_tree().paused or not Backend.get_connection_trouble().is_empty():
+		return
+	var step = 0
+	if event.is_action_pressed("Shift_Tab", false, true):
+		step = -1
+	elif event.is_action_pressed("Tab", false, true):
+		step = 1
+	var count = tab_container.get_tab_count()
+	if step == 0 or count < 2:
+		return
+	tab_container.current_tab = posmod(tab_container.current_tab + step, count)
+	get_viewport().set_input_as_handled()
+
 
 # --- Méthodes Publiques ---
 
@@ -59,7 +74,7 @@ func _create_tab_for_type(type_name: String):
 	var content_vbox = VBoxContainer.new()
 	content_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_container.add_child(content_vbox)
-	for egg_def in GameConfig.EGG_DEFINITIONS:
+	for egg_def in GameConfig.egg_definitions:
 		if content_vbox.get_child_count() > 0:
 			content_vbox.add_child(HSeparator.new())
 		_add_egg_section_to_tab(content_vbox, egg_def, type_name)

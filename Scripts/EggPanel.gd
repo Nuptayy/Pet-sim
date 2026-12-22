@@ -69,6 +69,6 @@ func load_preview_model():
 		printerr("ERREUR dans EggPanel: 'ObjectHolder' non trouvé dans la scène de preview.")
 		return
 	PetVisuals.clear_children(object_holder)
-	var egg_model = _egg_definition.model.instantiate()
+	var egg_model = GameConfig.get_egg_scene(egg_name).instantiate()
 	object_holder.add_child(egg_model)
 	PetVisuals.set_render_layer(egg_model, PetVisuals.RENDER_LAYER_EGG_PREVIEW)

@@ -15,7 +15,7 @@ static var _icons: Dictionary = {}
 
 # 🔹 Retourne la vignette d'un couple (pet, type), rendue une seule fois puis partagée par tous les slots.
 static func get_icon(pet_base_name: String, type_info: Dictionary, is_silhouette: bool = false) -> Texture2D:
-	if not GameConfig.PET_DEFINITIONS.has(pet_base_name):
+	if not GameConfig.pet_definitions.has(pet_base_name):
 		return null
 	var key = "%s|%s|%s" % [pet_base_name, type_info.get("name", ""), is_silhouette]
 	if not _icons.has(key):

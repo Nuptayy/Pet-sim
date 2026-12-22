@@ -13,7 +13,7 @@ var _upgrade_panels: Array = []
 # 🔹 Construit la liste des améliorations et connecte les signaux.
 func _ready():
 	%CloseButton.pressed.connect(hide)
-	for upgrade_id in GameConfig.GEM_UPGRADES:
+	for upgrade_id in GameConfig.gem_upgrades:
 		var panel = UPGRADE_PANEL_SCENE.instantiate()
 		%UpgradeList.add_child(panel)
 		panel.setup(upgrade_id)

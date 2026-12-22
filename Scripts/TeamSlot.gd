@@ -29,7 +29,7 @@ func setup(pet_instance_or_null):
 	_pet_instance = pet_instance_or_null
 	tooltip_text = ""
 	icon_rect.texture = null
-	if not (_pet_instance is Dictionary) or not GameConfig.PET_DEFINITIONS.has(_pet_instance.base_name):
+	if not (_pet_instance is Dictionary) or not GameConfig.pet_definitions.has(_pet_instance.base_name):
 		_pet_instance = null
 		disabled = true
 		if has_theme_stylebox_override("normal"):
