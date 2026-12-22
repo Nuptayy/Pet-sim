@@ -14,6 +14,24 @@ static func format_compact(value: float, threshold: float = 1e6) -> String:
 	var sign_text = "-" if value < 0.0 else ""
 	return sign_text + _with_suffix(abs(value), 2)
 
+# 🔹 Formate un nombre en court, sans zéro inutile (950, 1.25K, 10M), arrondi vers le bas : un objectif pas encore atteint ne le paraît jamais.
+static func format_short(value: float) -> String:
+	for suffix in SUFFIXES:
+		if value >= suffix[0]:
+			return _trim_zeros(floorf(value / (suffix[0] / 100.0)) / 100.0) + suffix[1]
+	return str(int(value))
+
+# 🔹 Formate une durée en heures, arrondie vers le bas au dixième (0.4 h, 10 h).
+static func format_hours(seconds: float) -> String:
+	return "%s h" % _trim_zeros(floorf(seconds / 360.0) / 10.0)
+
+# 🔹 Formate une récompense : « 500 Gems », « 1M Gems, +10% Luck permanente ».
+static func format_reward(gems: int, permanent_luck: float) -> String:
+	var text = "%s Gems" % (str(gems) if gems < 1000000 else format_short(gems))
+	if permanent_luck > 0.0:
+		text += ", +%s%% Luck permanente" % _trim_zeros(100.0 * permanent_luck)
+	return text
+
 # 🔹 Formate une chance en pourcentage, ou en "1 in X" pour les très petites valeurs.
 static func format_chance(chance_percent: float) -> String:
 	if chance_percent >= 1.0:
@@ -28,6 +46,10 @@ static func format_duration(seconds: int) -> String:
 
 
 # --- Méthodes Internes ---
+
+# 🔹 Écrit un nombre avec deux décimales au plus, sans zéro inutile : 1.25, 1.5, 10.
+static func _trim_zeros(value: float) -> String:
+	return String.num(value, 2).trim_suffix(".0")
 
 # 🔹 Écrit un nombre positif avec le bon suffixe, sans jamais afficher "1000" d'une unité.
 static func _with_suffix(value: float, decimals: int) -> String:

@@ -47,6 +47,7 @@ func _update_all_stats():
 	var finished_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
 	%FinishedEggsLabel.text = "%d / %d" % [finished_eggs.done, finished_eggs.total]
 	%RarestPetLabel.text = _get_rarest_pet_text()
+	%PlayerTitleLabel.text = "Aucun" if DataManager.title.is_empty() else DataManager.get_title_text()
 
 # 🔹 Retourne le texte décrivant le pet le plus rare jamais obtenu.
 func _get_rarest_pet_text() -> String:

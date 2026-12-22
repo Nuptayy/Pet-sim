@@ -14,6 +14,7 @@ const CONNECTION_OVERLAY_SCENE = preload("res://Scenes/ConnectionOverlay.tscn")
 const BOOT_SCENE_PATH = "res://Scenes/Boot.tscn"
 const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
 const HEARTBEAT_INTERVAL_MS = 60000
+const EARLY_HEARTBEAT_INTERVAL_MS = 5000
 const QUIT_TIMEOUT_MS = 1500
 const MAX_HATCH_ATTEMPTS = 5
 const MAX_DELETED_PETS = 5000
@@ -255,6 +256,19 @@ func buy_upgrade(upgrade_id: String) -> Dictionary:
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:
 	return await _act("/v1/index/claim", {"egg_name": egg_name, "type_name": type_name}, _apply_index_reward)
 
+# 🔹 Réclame les récompenses d'un succès : tous ses paliers atteints.
+func claim_achievement(achievement_id: String) -> Dictionary:
+	return await _act("/v1/achievements/claim", {"achievement_id": achievement_id}, _apply_claimed_tiers)
+
+# 🔹 Réclame les récompenses de tous les succès.
+func claim_all_achievements() -> Dictionary:
+	return await _act("/v1/achievements/claim-all", {}, _apply_claimed_tiers)
+
+# 🔹 Choisit le titre affiché par le joueur : {achievement_id, tier}, ou vide pour aucun.
+func set_title(title: Dictionary) -> Dictionary:
+	return await _act("/v1/settings/title", {"title": null if title.is_empty() else title},
+		func(answer): DataManager.set_title(answer.title))
+
 # 🔹 Retient que le joueur a vu des nouveautés de l'index, rangées {espèce: [types]} : leur badge ne reviendra plus.
 func mark_index_seen(pets: Dictionary):
 	DataManager.forget_new_discoveries(pets)
@@ -322,6 +336,10 @@ func _apply_upgrade(answer: Dictionary):
 func _apply_index_reward(answer: Dictionary):
 	DataManager.set_index_status(answer.egg_name, answer.type_name, "claimed")
 	DataManager.recalculate_stats_from_upgrades()
+
+# 🔹 Note des paliers de succès comme réclamés.
+func _apply_claimed_tiers(answer: Dictionary):
+	DataManager.set_claimed_tiers(answer.claimed)
 
 # 🔹 Note les pets découverts et les récompenses d'index devenues prêtes.
 func _apply_discoveries(answer: Dictionary):
@@ -454,15 +472,18 @@ func _keep_progress(progress: Dictionary):
 	_answered_at_ms = Time.get_ticks_msec()
 	DataManager.set_progress(progress)
 	DataManager.set_rarest_pet(progress.rarest_pet)
+	DataManager.set_ready_tiers(progress.get("ready_achievements", {}))
 
 # 🔹 Chaque seconde : fait avancer les gains affichés, et envoie un signe de vie si le jeu n'a rien demandé depuis une minute.
+# Bien plus tôt si ces gains terminent un succès : le joueur n'attend pas pour réclamer sa récompense.
 func _on_one_second_tick():
 	if not _is_playing:
 		return
 	# Pendant une action, les gains attendent la réponse : le serveur a peut-être déjà changé l'équipe.
 	if not _is_acting:
 		_show_estimated_progress()
-	if not _is_busy and Time.get_ticks_msec() - _answered_at_ms >= HEARTBEAT_INTERVAL_MS:
+	var interval = EARLY_HEARTBEAT_INTERVAL_MS if DataManager.has_unconfirmed_tier() else HEARTBEAT_INTERVAL_MS
+	if not _is_busy and Time.get_ticks_msec() - _answered_at_ms >= interval:
 		_beat()
 
 # 🔹 Affiche les gains depuis la dernière réponse du serveur. Il paie aussi min_offline_seconds en entier avant de compter une absence,

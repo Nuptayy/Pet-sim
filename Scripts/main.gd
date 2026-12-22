@@ -12,6 +12,7 @@ const TOAST_FADE_DURATION = 0.5
 @onready var inventory_screen: PanelContainer = %InventoryScreen
 @onready var index_screen: PanelContainer = %IndexScreen
 @onready var gem_shop = %GemShop
+@onready var achievements_menu = %AchievementsMenu
 @onready var pause_menu = %PauseMenu
 @onready var hatching_logic: Node = %HatchingLogic
 @onready var hatching_animation_scene: Node3D = %HatchingAnimation
@@ -22,6 +23,7 @@ const TOAST_FADE_DURATION = 0.5
 # --- État Interne ---
 var _toast_label: Label
 var _toast_tween: Tween
+var _toast_frame: int = -1
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -39,6 +41,7 @@ func _ready():
 	index_screen.close_requested.connect(index_screen.hide)
 	hatching_screen.get_node("%GemShopButton").pressed.connect(gem_shop.show)
 	hatching_screen.get_node("%IndexButton").pressed.connect(index_screen.show)
+	hatching_screen.get_node("%AchievementsButton").pressed.connect(achievements_menu.show)
 	hatching_logic.animation_started.connect(func(): set_game_state("animating"))
 	hatching_logic.animation_finished.connect(func(): set_game_state("hatching"))
 	hatching_logic.auto_hatch_ended.connect(_show_auto_hatch_recap)
@@ -46,11 +49,13 @@ func _ready():
 	DataManager.gems_updated.connect(_update_hud_gems)
 	DataManager.upgrades_changed.connect(_on_upgrades_changed)
 	DataManager.index_status_changed.connect(_update_index_button_notification)
+	DataManager.achievements_changed.connect(_update_achievements_button)
 	DataManager.message_emitted.connect(_show_toast)
 	_create_toast()
 	_update_hud_coins()
 	_update_hud_gems(DataManager.gems)
 	_update_index_button_notification()
+	_update_achievements_button()
 	apply_quality_setting(SaveManager.load_setting("display/quality_index", 2))
 	_on_upgrades_changed()
 	set_game_state("hatching")
@@ -128,9 +133,9 @@ func on_return_to_main_menu():
 	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
-# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index.
+# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index ou les succès.
 func _toggle_inventory():
-	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled or index_screen.visible:
+	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled or index_screen.visible or achievements_menu.visible:
 		return
 	if inventory_screen.visible:
 		set_game_state("hatching")
@@ -208,6 +213,11 @@ func set_subviewport_rendering(parent_node: Node, is_enabled: bool):
 func _update_index_button_notification():
 	index_notification_badge.visible = DataManager.has_index_reward_to_claim()
 
+# 🔹 Affiche la notification du bouton des succès si une récompense attend. Un serveur plus ancien n'a pas de succès : pas de bouton.
+func _update_achievements_button():
+	hatching_screen.get_node("%AchievementsButton").visible = DataManager.has_achievements
+	hatching_screen.get_node("%AchievementsBadge").visible = not DataManager.ready_tiers.is_empty()
+
 
 # --- Messages au Joueur ---
 
@@ -226,12 +236,16 @@ func _create_toast():
 	toast_layer.add_child(_toast_label)
 	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_toast_label.offset_top = 90.0
-	_toast_label.offset_bottom = 90.0
+	# Une deuxième ligne pousse la première vers le haut, sans recouvrir les menus du dessous.
+	_toast_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_toast_label.offset_top = 130.0
+	_toast_label.offset_bottom = 130.0
 
-# 🔹 Affiche un message court qui disparaît tout seul.
+# 🔹 Affiche un message court qui disparaît tout seul. Deux messages de la même image s'affichent l'un sous l'autre.
 func _show_toast(text: String):
-	_toast_label.text = text
+	var frame = Engine.get_process_frames()
+	_toast_label.text = "%s\n%s" % [_toast_label.text, text] if frame == _toast_frame else text
+	_toast_frame = frame
 	_toast_label.modulate.a = 1.0
 	if _toast_tween:
 		_toast_tween.kill()

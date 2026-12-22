@@ -13,6 +13,8 @@ const REQUIRED_SECTIONS = {
 }
 const BASE_TYPE = "Classic"
 const SECRET_RARITY = "Secret"
+# Remplacé par l'objectif du palier dans la description d'un succès.
+const GOAL_MARK = "{goal}"
 const AUTO_HATCH_RECAP_MIN_SECONDS = 60.0
 const AUTO_HATCH_RECAP_MAX_KINDS = 10
 # Les effets visuels restent dans le jeu : le serveur n'envoie que des données, jamais de shader.
@@ -30,6 +32,7 @@ var pet_types: Array[Dictionary] = []
 var pet_definitions: Dictionary = {}
 var egg_definitions: Array[Dictionary] = []
 var gem_upgrades: Dictionary = {}
+var achievements: Dictionary = {}
 var models: Dictionary = {}
 
 # --- Réglages Reçus du Serveur ---
@@ -57,6 +60,7 @@ func apply(config: Dictionary) -> bool:
 	_read_pets(config.pets)
 	_read_eggs(config.eggs)
 	_read_upgrades(config.upgrades)
+	_read_achievements(config.get("achievements", {}))
 	return true
 
 # 🔹 Indique si cette version du jeu est trop ancienne pour le serveur.
@@ -136,6 +140,24 @@ func _read_upgrades(entries: Dictionary):
 		upgrade_def.base_cost = int(upgrade_def.base_cost)
 		upgrade_def.max_level = int(upgrade_def.max_level)
 		gem_upgrades[upgrade_id] = upgrade_def
+
+# 🔹 Lit les succès et leurs paliers (aucun avec un serveur plus ancien).
+func _read_achievements(entries: Dictionary):
+	achievements = {}
+	for achievement_id in entries:
+		var entry = entries[achievement_id]
+		achievements[achievement_id] = {
+			"name": entry.name,
+			"description": entry.description,
+			"stat": entry.stat,
+			"type_name": "" if entry.type_name == null else entry.type_name,
+			"tiers": entry.tiers.map(func(tier): return {
+				"goal": int(tier.goal),
+				"gems": int(tier.gems),
+				"permanent_luck": float(tier.permanent_luck),
+				"title": tier.title
+			})
+		}
 
 # 🔹 Retourne l'identifiant d'un modèle 3D, ou une chaîne vide pour le modèle de remplacement.
 func _read_model_id(model_id) -> String:

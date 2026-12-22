@@ -11,7 +11,12 @@ signal team_presets_changed
 signal upgrades_changed
 signal index_status_changed
 signal pity_changed(egg_name)
+signal achievements_changed
 signal message_emitted(text)
+
+# --- Constantes ---
+# Statistiques que le jeu fait avancer tout seul entre deux réponses du serveur.
+const ESTIMATED_STATS = ["total_coins_earned", "total_gems_earned", "time_played"]
 
 # --- Données de Progression du Joueur ---
 var coins: float = 0.0
@@ -20,6 +25,8 @@ var time_played: int = 0
 var eggs_hatched: int = 0
 var total_coins_earned: float = 0.0
 var total_gems_earned: int = 0
+var fusions: int = 0
+var criticals: int = 0
 var rarest_pet_ever_owned: Dictionary = {}
 
 var player_inventory: Array[Dictionary] = []
@@ -36,6 +43,12 @@ var discovered_pet_types: Array[String] = [GameConfig.BASE_TYPE]
 var auto_delete_filters: Dictionary = {}
 var egg_index_status: Dictionary = {}
 var pity: Dictionary = {}
+
+# Paliers réclamés et paliers à réclamer, rangés {succès: nombre de paliers}. title : {achievement_id, tier}, ou vide.
+var has_achievements: bool = false
+var claimed_tiers: Dictionary = {}
+var ready_tiers: Dictionary = {}
+var title: Dictionary = {}
 
 var permanent_luck_boost: float = 1.0
 var luck_percent: int = 100
@@ -84,10 +97,11 @@ func load_state(state: Dictionary, is_new_session: bool):
 	can_set_luck = state.has("luck_percent")
 	luck_percent = int(state.get("luck_percent", 100))
 	pity = state.get("pity", {})
+	has_achievements = state.has("achievements")
+	claimed_tiers = _to_int_values(state.get("achievements", {}))
+	title = _read_title(state.get("title"))
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
-	upgrade_levels = {}
-	for upgrade_id in state.upgrades:
-		upgrade_levels[upgrade_id] = int(state.upgrades[upgrade_id])
+	upgrade_levels = _to_int_values(state.upgrades)
 	recalculate_stats_from_upgrades()
 	var owned_before = _owned_counts
 	_owned_counts = {}
@@ -104,6 +118,14 @@ func load_state(state: Dictionary, is_new_session: bool):
 	team_presets_changed.emit()
 	upgrades_changed.emit()
 	index_status_changed.emit()
+	achievements_changed.emit()
+
+# 🔹 Convertit en entiers les valeurs d'un dictionnaire reçu du serveur (les nombres d'un JSON sont tous décimaux).
+func _to_int_values(values: Dictionary) -> Dictionary:
+	var result = {}
+	for key in values:
+		result[key] = int(values[key])
+	return result
 
 
 # --- Monnaies et Statistiques ---
@@ -115,6 +137,8 @@ func set_progress(progress: Dictionary):
 	eggs_hatched = int(progress.eggs_hatched)
 	total_coins_earned = progress.total_coins_earned
 	total_gems_earned = int(progress.total_gems_earned)
+	fusions = int(progress.get("fusions", 0))
+	criticals = int(progress.get("criticals", 0))
 	if int(progress.gems) != gems:
 		gems = int(progress.gems)
 		gems_updated.emit(gems)
@@ -328,6 +352,98 @@ func set_egg_pity(egg_name: String, gauges: Dictionary):
 	pity_changed.emit(egg_name)
 
 
+# --- Succès et Titres ---
+
+# 🔹 Retourne le nombre de paliers d'un succès dont le joueur a pris la récompense.
+func get_claimed_tiers(achievement_id: String) -> int:
+	return claimed_tiers.get(achievement_id, 0)
+
+# 🔹 Note des paliers comme réclamés, et recalcule la chance qu'ils ont pu donner.
+func set_claimed_tiers(tiers: Dictionary):
+	claimed_tiers.merge(_to_int_values(tiers), true)
+	recalculate_stats_from_upgrades()
+
+# 🔹 Remplace les récompenses à réclamer par celles du serveur, et annonce au joueur les succès qu'il vient de terminer.
+func set_ready_tiers(tiers: Dictionary):
+	var known_tiers = ready_tiers
+	ready_tiers = _to_int_values(tiers)
+	if ready_tiers == known_tiers:
+		return
+	var new_ids = ready_tiers.keys().filter(func(id): return ready_tiers[id] > maxi(known_tiers.get(id, 0), get_claimed_tiers(id)))
+	if new_ids.size() == 1:
+		notify("Succès terminé : %s !" % GameConfig.achievements[new_ids[0]].name)
+	elif new_ids.size() > 1:
+		notify("%d succès terminés !" % new_ids.size())
+	achievements_changed.emit()
+
+# 🔹 Indique si les gains affichés terminent un palier que le serveur n'a pas encore confirmé.
+func has_unconfirmed_tier() -> bool:
+	for achievement_id in GameConfig.achievements:
+		var achievement = GameConfig.achievements[achievement_id]
+		var reached = maxi(get_claimed_tiers(achievement_id), ready_tiers.get(achievement_id, 0))
+		if achievement.stat in ESTIMATED_STATS and reached < achievement.tiers.size() and get(achievement.stat) >= achievement.tiers[reached].goal:
+			return true
+	return false
+
+# 🔹 Retient le titre affiché par le joueur (null : aucun), puis prévient l'interface.
+func set_title(new_title):
+	title = _read_title(new_title)
+	achievements_changed.emit()
+
+# 🔹 Retourne le texte du titre affiché par le joueur, ou une chaîne vide.
+func get_title_text() -> String:
+	return "" if title.is_empty() else GameConfig.achievements[title.achievement_id].tiers[title.tier - 1].title
+
+# 🔹 Retourne la valeur actuelle de ce que compte un succès, comme _statistics sur le serveur.
+func get_achievement_value(achievement_id: String) -> float:
+	var achievement = GameConfig.achievements[achievement_id]
+	match achievement.stat:
+		"rarest_odds":
+			return _get_rarest_odds()
+		"upgrade_levels":
+			return upgrade_levels.values().reduce(func(total, level): return total + level, 0)
+		"secret_species":
+			return GameConfig.egg_definitions.reduce(func(total, egg_def): return total + egg_def.secret_pets.filter(func(pet_name): return discovered_pets.has(pet_name)).size(), 0)
+		"discoveries":
+			var type_names = []
+			for pet_name in discovered_pets:
+				type_names.append_array(discovered_pets[pet_name].keys())
+			return _count_types(type_names, achievement.type_name)
+		"equipped":
+			var pets = equipped_pets.map(get_pet_by_id).filter(func(pet): return not pet.is_empty())
+			return _count_types(pets.map(func(pet): return pet.type.name), achievement.type_name)
+		"eggs_hatched", "total_coins_earned", "total_gems_earned", "time_played", "fusions", "criticals":
+			return get(achievement.stat)
+	return 0.0
+
+# 🔹 Retourne la rareté du pet le plus rare découvert, écrite « 1 chance sur N ». Un type à 0 % ne s'obtient que par fusion : il ne compte pas.
+func _get_rarest_odds() -> float:
+	var best_odds = 0.0
+	for pet_name in discovered_pets:
+		for type_name in discovered_pets[pet_name]:
+			var chance = GameConfig.get_combined_chance({"base_name": pet_name, "type": GameConfig.get_type_by_name(type_name)})
+			if chance > 0.0:
+				best_odds = maxf(best_odds, roundf(100.0 / chance))
+	return best_odds
+
+# 🔹 Compte les types au moins aussi rares qu'un type donné (chaîne vide : tous).
+func _count_types(type_names: Array, lowest_type: String) -> int:
+	var lowest_order = 0 if lowest_type.is_empty() else GameConfig.get_type_by_name(lowest_type).order
+	return type_names.filter(func(type_name): return GameConfig.get_type_by_name(type_name).order >= lowest_order).size()
+
+# 🔹 Additionne la chance permanente des paliers réclamés.
+func get_achievement_luck_bonus() -> float:
+	var total_bonus = 0.0
+	for achievement_id in claimed_tiers:
+		for tier in GameConfig.achievements[achievement_id].tiers.slice(0, claimed_tiers[achievement_id]):
+			total_bonus += tier.permanent_luck
+	return total_bonus
+
+# 🔹 Lit le titre envoyé par le serveur : null devient un dictionnaire vide.
+func _read_title(new_title) -> Dictionary:
+	return {} if new_title == null else {"achievement_id": new_title.achievement_id, "tier": int(new_title.tier)}
+
+
 # --- Améliorations ---
 
 # 🔹 Retourne le niveau actuel d'une amélioration.
@@ -344,10 +460,10 @@ func set_upgrade_level(upgrade_id: String, new_level: int):
 	recalculate_stats_from_upgrades()
 	upgrades_changed.emit()
 
-# 🔹 Recalcule la taille d'équipe et la chance permanente (upgrades + récompenses d'index).
+# 🔹 Recalcule la taille d'équipe et la chance permanente (upgrades + récompenses d'index + succès).
 func recalculate_stats_from_upgrades():
 	max_equipped_pets = GameConfig.base_team_size + int(_get_upgrade_bonus("team_slots"))
-	permanent_luck_boost = 1.0 + _get_upgrade_bonus("permanent_luck") + get_index_luck_bonus()
+	permanent_luck_boost = 1.0 + _get_upgrade_bonus("permanent_luck") + get_index_luck_bonus() + get_achievement_luck_bonus()
 
 # 🔹 Additionne les bonus de chance permanente des récompenses d'index déjà réclamées.
 func get_index_luck_bonus() -> float:
