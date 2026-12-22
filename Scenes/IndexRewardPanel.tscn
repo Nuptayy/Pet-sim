@@ -12,6 +12,14 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Récompense: 250 Gems"
 
+[node name="SecretHintLabel" type="Label" parent="."]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.7)
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+text = "Pets secrets non requis"
+horizontal_alignment = 1
+
 [node name="ClaimButton" type="Button" parent="."]
 unique_name_in_owner = true
 layout_mode = 2

@@ -11,6 +11,8 @@ const REQUIRED_SECTIONS = {
 	"eggs": TYPE_ARRAY,
 	"upgrades": TYPE_DICTIONARY
 }
+const BASE_TYPE = "Classic"
+const SECRET_RARITY = "Secret"
 # Les effets visuels restent dans le jeu : le serveur n'envoie que des données, jamais de shader.
 const TYPE_SHADERS = {
 	"Golden": "res://Shaders/golden_effect.gdshader",
@@ -32,6 +34,7 @@ var models: Dictionary = {}
 var fusion_required_amount: int = 0
 var base_inventory_size: int = 0
 var base_team_size: int = 0
+var base_team_presets: int = 0
 var base_hatch_max: int = 0
 var hatch_cycle_seconds: float = 1.0
 var min_offline_seconds: int = 0
@@ -73,6 +76,7 @@ func _read_constants(constants: Dictionary):
 	fusion_required_amount = int(constants.fusion_required_amount)
 	base_inventory_size = int(constants.base_inventory_size)
 	base_team_size = int(constants.base_team_size)
+	base_team_presets = int(constants.get("base_team_presets", 0))
 	base_hatch_max = int(constants.base_hatch_max)
 	hatch_cycle_seconds = float(constants.hatch_cycle_seconds)
 	min_offline_seconds = int(constants.min_offline_seconds)
@@ -167,6 +171,14 @@ func get_type_by_order(type_order: int) -> Dictionary:
 			return type_info
 	return {}
 
+# 🔹 Retourne le nom affiché d'un pet, avec son type entre parenthèses s'il est spécial : « Fox », « Fox (Golden) ».
+func get_pet_label(pet_name: String, type_name: String) -> String:
+	return pet_name if type_name == BASE_TYPE else "%s (%s)" % [pet_name, type_name]
+
+# 🔹 Retourne la couleur des pets secrets de l'index.
+func get_secret_color() -> Color:
+	return rarities.get(SECRET_RARITY, {}).get("color", Color.WHITE)
+
 # 🔹 Retourne la rareté qui correspond à une chance de base, en pourcentage.
 func get_rarity_for_chance(chance: float) -> String:
 	var best_name = rarities.keys()[0]
@@ -200,7 +212,7 @@ func get_combined_chance(pet_data: Dictionary) -> float:
 	if pet_data.is_empty():
 		return 100.0
 	var base_pet_chance = get_pet_base_chance(pet_data.base_name)
-	if pet_data.type.name == "Classic":
+	if pet_data.type.name == BASE_TYPE:
 		return base_pet_chance
 	return base_pet_chance * pet_data.type.chance / 100.0
 

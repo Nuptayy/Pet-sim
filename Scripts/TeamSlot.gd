@@ -37,8 +37,8 @@ func setup(pet_instance_or_null):
 		return
 	disabled = false
 	var stats = _pet_instance.stats
-	tooltip_text = "%s (%s)\nCoins x%.1f  Luck x%.2f  Gems %.4f/s" % [
-		_pet_instance.base_name, _pet_instance.type.name,
+	tooltip_text = "%s\nCoins x%.1f  Luck x%.2f  Gems %.4f/s" % [
+		GameConfig.get_pet_label(_pet_instance.base_name, _pet_instance.type.name),
 		stats.CoinBoost, stats.LuckBoost, stats.GemBoost
 	]
 	add_theme_stylebox_override("normal", EQUIPPED_STYLE)

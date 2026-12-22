@@ -123,9 +123,9 @@ func on_return_to_main_menu():
 	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
-# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion.
+# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index.
 func _toggle_inventory():
-	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled:
+	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled or index_screen.visible:
 		return
 	if inventory_screen.visible:
 		set_game_state("hatching")

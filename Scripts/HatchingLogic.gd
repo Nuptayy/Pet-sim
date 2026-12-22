@@ -166,10 +166,10 @@ func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 		cross_sprite.pixel_size = 0.01
 		holder_node.add_child(cross_sprite)
 
-# 🔹 Affiche sous le pet révélé son nom suivi de son type, ex. « Fox (Golden) ».
+# 🔹 Affiche sous le pet révélé son nom, suivi de son type s'il est spécial.
 func _add_name_label(holder_node: Node3D, pet_data: Dictionary):
 	var name_label = Label3D.new()
-	name_label.text = "%s (%s)" % [pet_data.base_name, pet_data.type.name]
+	name_label.text = GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
 	name_label.font_size = NAME_LABEL_FONT_SIZE
 	name_label.outline_size = NAME_LABEL_OUTLINE_SIZE
 	name_label.pixel_size = _egg_local_size / NAME_LABEL_PIXELS_PER_EGG

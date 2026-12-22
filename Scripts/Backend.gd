@@ -26,6 +26,7 @@ const ERROR_MESSAGES = {
 	"team_full": "Équipe pleine !",
 	"team_locked": "L'équipe est bloquée pendant une ouverture.",
 	"no_pets": "Aucun pet à équiper.",
+	"nothing_equipped": "Ton équipe est vide.",
 	"nothing_to_fuse": "Rien à fusionner.",
 	"egg_unavailable": "Cet œuf n'est plus en vente.",
 	"server_error": "Erreur du serveur, réessaie plus tard."
@@ -76,7 +77,7 @@ func connect_to_server(on_step: Callable) -> Dictionary:
 # 🔹 Charge la partie du joueur connecté. « login_required » : il doit d'abord se connecter.
 func load_game() -> Dictionary:
 	await _take_turn()
-	var result = await _load_state()
+	var result = await _load_state(true)
 	_is_playing = result.ok
 	_end_turn()
 	return result
@@ -203,6 +204,17 @@ func unequip_all_pets() -> Dictionary:
 func equip_best_pets(stat_name: String) -> Dictionary:
 	return await _act("/v1/team/equip-best", {"stat_name": stat_name}, _apply_team)
 
+# 🔹 Enregistre l'équipe actuelle dans un emplacement.
+func save_team_preset(preset: int) -> Dictionary:
+	return await _act("/v1/team/presets/save", {"preset": preset}, _apply_team_preset)
+
+# 🔹 Remplace l'équipe par une équipe enregistrée, et dit s'il manque des pets.
+func load_team_preset(preset: int) -> Dictionary:
+	var result = await _act("/v1/team/presets/load", {"preset": preset}, _apply_team)
+	if result.ok and result.missing > 0:
+		DataManager.notify("Pets qui manquent dans ton inventaire : %d" % result.missing)
+	return result
+
 # 🔹 Fusionne des pets identiques à partir de l'un d'eux.
 func fuse_pets(base_pet_id: int) -> Dictionary:
 	return await _act("/v1/pets/fuse", {"pet_id": base_pet_id}, _apply_fusion)
@@ -227,6 +239,15 @@ func buy_upgrade(upgrade_id: String) -> Dictionary:
 # 🔹 Réclame une récompense d'index.
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:
 	return await _act("/v1/index/claim", {"egg_name": egg_name, "type_name": type_name}, _apply_index_reward)
+
+# 🔹 Retient que le joueur a vu des nouveautés de l'index, rangées {espèce: [types]} : leur badge ne reviendra plus.
+func mark_index_seen(pets: Dictionary):
+	DataManager.forget_new_discoveries(pets)
+	await _take_turn()
+	await _look("/v1/index/seen", {"pets": pets})
+	# Une partie rechargée pendant l'attente a pu remettre ces nouveautés.
+	DataManager.forget_new_discoveries(pets)
+	_end_turn()
 
 # 🔹 Remplace les filtres d'auto-delete d'un œuf (rareté -> liste de types).
 func set_auto_delete_filters(egg_name: String, filters: Dictionary) -> Dictionary:
@@ -254,6 +275,10 @@ func _apply_hatch(answer: Dictionary):
 func _apply_team(answer: Dictionary):
 	DataManager.set_equipped_pets(answer.team)
 
+# 🔹 Retient l'équipe que le serveur vient d'enregistrer.
+func _apply_team_preset(answer: Dictionary):
+	DataManager.set_team_preset(int(answer.preset), answer.pets)
+
 # 🔹 Remplace les pets fusionnés par ceux obtenus.
 func _apply_fusion(answer: Dictionary):
 	DataManager.apply_inventory_change(answer.removed, answer.added)
@@ -276,6 +301,7 @@ func _apply_index_reward(answer: Dictionary):
 func _apply_discoveries(answer: Dictionary):
 	for discovery in answer.discoveries:
 		DataManager.mark_discovered(discovery[0], discovery[1])
+		DataManager.mark_new_discovery(discovery[0], discovery[1])
 	for reward in answer.index_ready:
 		DataManager.set_index_status(reward[0], reward[1], "ready_to_claim")
 
@@ -350,15 +376,15 @@ func _load_config(on_step: Callable) -> Dictionary:
 			printerr("Modèle 3D non téléchargé : ", missing[i])
 	return {"ok": true}
 
-# 🔹 Demande la partie complète et remplace celle affichée.
-func _load_state() -> Dictionary:
+# 🔹 Demande la partie complète et remplace celle affichée. is_new_session : le joueur vient de lancer le jeu.
+func _load_state(is_new_session: bool = false) -> Dictionary:
 	var state = await _server.play(HTTPClient.METHOD_GET, "/v1/state")
 	if not state.ok:
 		return state
 	if _is_config_outdated(state):
 		return {"ok": false, "error": "config_changed"}
 	_revision = int(state.revision)
-	DataManager.load_state(state)
+	DataManager.load_state(state, is_new_session)
 	_keep_progress(state.player)
 	_offline_summary = {} if state.offline_summary == null else state.offline_summary
 	return {"ok": true}

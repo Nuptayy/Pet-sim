@@ -1,6 +1,7 @@
 [gd_scene format=3 uid="uid://ch0ctkc3lfu03"]
 
 [ext_resource type="Script" uid="uid://cfdv8fou8keh6" path="res://Scripts/InventoryScreen.gd" id="1_qpyh4"]
+[ext_resource type="PackedScene" path="res://Scenes/TeamPresetsMenu.tscn" id="2_teams"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kmrk1"]
 corner_radius_top_left = 12
@@ -201,3 +202,8 @@ theme_override_styles/normal = SubResource("StyleBoxFlat_qpyh4")
 theme_override_styles/pressed = SubResource("StyleBoxFlat_qpyh4")
 theme_override_styles/hover = SubResource("StyleBoxFlat_qpyh4")
 text = "X"
+
+[node name="TeamPresetsMenu" parent="." instance=ExtResource("2_teams")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2

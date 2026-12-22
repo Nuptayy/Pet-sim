@@ -18,8 +18,8 @@ func _ready():
 
 # --- Méthodes Publiques ---
 
-# 🔹 Configure le panneau avec les infos de récompense d'un œuf.
-func setup(egg_name: String, type_name: String):
+# 🔹 Configure le panneau avec les infos de récompense d'un œuf. shows_secret : un pet secret est visible à côté.
+func setup(egg_name: String, type_name: String, shows_secret: bool):
 	_egg_name = egg_name
 	_type_name = type_name
 	var egg_def = GameConfig.get_egg_definition(egg_name)
@@ -27,6 +27,7 @@ func setup(egg_name: String, type_name: String):
 		hide()
 		return
 	%RewardLabel.text = "Récompense: %s" % _format_reward(egg_def.rewards[type_name])
+	%SecretHintLabel.visible = shows_secret
 	match DataManager.get_index_status(egg_name, type_name):
 		"ready_to_claim":
 			%ClaimButton.text = "Réclamer !"

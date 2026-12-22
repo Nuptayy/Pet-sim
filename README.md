@@ -12,10 +12,10 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 
 - **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances.
 - **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Virus). Rarer types have a shader effect and better stats.
-- **Team** : equip pets to boost your coins/s, gems/s and luck.
+- **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
-- **Index** : keeps track of every pet you discovered, with rewards when you complete an egg.
-- **Gem shop** : permanent upgrades (team slots, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
+- **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
+- **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
 - **Auto-delete** : pick which rarities/types get deleted automatically when hatched.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.
 - **Account** : sign up with a username, an email and a password, then find your progress on any PC. You can change the password or delete the account (and everything with it) from the main menu.
@@ -59,7 +59,7 @@ Builds are not stored in the repo anymore. When there's something worth sharing 
 
 The game is playable but far from clean. A full audit was done recently and the worst gameplay bugs are fixed now (unequipping pets, "Fuse All" breaking the team, the empty screen when auto-open ran out of coins, saves getting corrupted on a crash). What's still not great:
 
-- the UI is only made for 1920x1080 landscape, portrait is unusable
+- the UI is only made for 16:9 landscape, portrait is unusable
 - no touch controls at all
 - no way to get a forgotten password back by yourself
 - most pets still use a placeholder model

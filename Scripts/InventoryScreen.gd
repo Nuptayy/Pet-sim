@@ -18,6 +18,7 @@ const EQUIP_BEST_STATS = ["CoinBoost", "LuckBoost"]
 const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
 
 # --- Références aux Nœuds ---
+@onready var main_area: MarginContainer = $MarginContainer
 @onready var details_panel: PanelContainer = %DetailsPanel
 @onready var pet_grid: GridContainer = %PetGrid
 @onready var pet_grid_scroll: ScrollContainer = $MarginContainer/VBoxContainer/MainContent/PetGridScrollContainer
@@ -36,6 +37,7 @@ const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
 @onready var fuse_all_button: Button = %FuseAllButton
 @onready var sort_by_button: Button = %SortByButton
 @onready var search_bar: LineEdit = %SearchBar
+@onready var team_presets_menu: ColorRect = %TeamPresetsMenu
 
 # --- Nœuds Créés par le Script ---
 var unequip_all_button: Button
@@ -64,6 +66,7 @@ var _mass_delete_mode: bool = false
 var _mass_selection: Dictionary = {}
 var _mass_active_key: String = ""
 var _is_waiting: bool = false
+var _was_opened: bool = false
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -87,6 +90,7 @@ func _ready():
 	DataManager.upgrades_changed.connect(_on_upgrades_changed)
 	DataManager.total_pet_count_changed.connect(_update_total_count)
 	visibility_changed.connect(_on_visibility_changed)
+	tree_exiting.connect(_forget_new_slots)
 	pet_grid_scroll.resized.connect(_update_grid_columns)
 	_update_grid_columns.call_deferred()
 	_update_total_count(DataManager.player_inventory.size())
@@ -137,6 +141,9 @@ func redraw_inventory():
 		slot.setup_grouped(pet_group)
 		slot.pressed.connect(_on_slot_pressed.bind(pet_group.key))
 		_slots_by_key[pet_group.key] = slot
+		if DataManager.new_slots.has(pet_group.key):
+			slot.set_new_badge(true)
+			slot.mouse_entered.connect(_on_new_slot_hovered.bind(pet_group.key))
 	_redraw_team_bar()
 	_sync_mass_selection()
 	_restore_selection()
@@ -180,6 +187,23 @@ func _on_slot_pressed(group_key: String):
 		_toggle_mass_selection(group_key)
 	else:
 		display_pet_details(group_key)
+
+# 🔹 Oublie les badges « NEW » si l'inventaire vient d'être montré, y compris en quittant la partie.
+func _forget_new_slots():
+	if _was_opened and not DataManager.new_slots.is_empty():
+		DataManager.new_slots.clear()
+		_is_dirty = true
+	_was_opened = false
+
+# 🔹 Le menu des équipes garde le clavier pour lui : Entrée ne doit pas déclencher un bouton caché derrière.
+func _on_team_presets_menu_toggled():
+	main_area.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if team_presets_menu.visible else Control.FOCUS_BEHAVIOR_INHERITED
+
+# 🔹 Retire le badge « NEW » d'une case survolée.
+func _on_new_slot_hovered(group_key: String):
+	DataManager.new_slots.erase(group_key)
+	if _slots_by_key.has(group_key):
+		_slots_by_key[group_key].set_new_badge(false)
 
 # 🔹 Déséquipe toute l'équipe d'un coup.
 func _on_unequip_all_pressed():
@@ -227,7 +251,7 @@ func _on_delete_pressed():
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if pet_group.is_empty():
 		return
-	var question = "Supprimer 1x %s %s ?" % [pet_group.data.type.name, pet_group.data.base_name]
+	var question = "Supprimer 1x %s ?" % _get_label(pet_group.data)
 	_ask_delete_confirmation(question, _delete_one.bind(_selected_group_key))
 
 # 🔹 Supprime la sélection du mode Mass Delete, après confirmation si l'option est active.
@@ -258,13 +282,17 @@ func _on_upgrades_changed():
 	_update_total_count(DataManager.player_inventory.size())
 	request_redraw()
 
-# 🔹 Redessine l'écran s'il a changé pendant qu'il était caché, ou ferme les détails en sortant.
+# 🔹 Redessine l'écran s'il a changé pendant qu'il était caché. En sortant, ferme les détails et oublie les badges « NEW ».
 func _on_visibility_changed():
-	if not is_visible_in_tree():
-		_set_mass_delete_mode(false)
-		_hide_details_panel()
-	elif _is_dirty:
-		request_redraw()
+	if is_visible_in_tree():
+		_was_opened = true
+		if _is_dirty:
+			request_redraw()
+		return
+	_set_mass_delete_mode(false)
+	_hide_details_panel()
+	team_presets_menu.hide()
+	_forget_new_slots()
 
 # 🔹 Passe au critère de tri suivant.
 func _on_sort_by_pressed():
@@ -279,7 +307,7 @@ func _on_search_changed(new_text: String):
 
 # --- Construction de l'Interface ---
 
-# 🔹 Ajoute les boutons Unequip All et Mass Delete dans l'en-tête.
+# 🔹 Ajoute les boutons Unequip All, Equip Best, Teams et Mass Delete dans l'en-tête.
 func _build_header_buttons():
 	var header = fuse_all_button.get_parent()
 	unequip_all_button = Button.new()
@@ -290,6 +318,13 @@ func _build_header_buttons():
 	equip_best_button.text = "Equip Best"
 	equip_best_button.pressed.connect(_on_equip_best_pressed)
 	header.add_child(equip_best_button)
+	var teams_button = Button.new()
+	teams_button.text = "Teams"
+	teams_button.tooltip_text = "Enregistrer une équipe ou en reprendre une"
+	teams_button.visible = DataManager.get_max_team_presets() > 0
+	teams_button.pressed.connect(team_presets_menu.show)
+	team_presets_menu.visibility_changed.connect(_on_team_presets_menu_toggled)
+	header.add_child(teams_button)
 	mass_delete_button = Button.new()
 	mass_delete_button.text = "Mass Delete"
 	mass_delete_button.toggle_mode = true
@@ -415,7 +450,7 @@ func _refresh_mass_delete_bar():
 	quantity_slider.tick_count = mini(active_group.count + 1, MAX_SLIDER_TICKS)
 	quantity_slider.set_value_no_signal(quantity)
 	quantity_edit.text = str(quantity)
-	quantity_max_label.text = "/ %d  %s (%s)" % [active_group.count, active_group.data.base_name, active_group.data.type.name]
+	quantity_max_label.text = "/ %d  %s" % [active_group.count, _get_label(active_group.data)]
 
 # 🔹 Retourne le nombre total de pets cochés pour la suppression.
 func _get_mass_selection_total() -> int:
@@ -483,7 +518,7 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	details_panel.visible = true
 	var rarity_name = GameConfig.get_pet_rarity(pet_data.base_name)
 	var count_text = "Équipé" if is_equipped else "x%d" % count_owned
-	pet_name_label.text = "%s (%s) [%s]" % [pet_data.base_name, pet_data.type.name, count_text]
+	pet_name_label.text = "%s [%s]" % [_get_label(pet_data), count_text]
 	rarity_label.text = rarity_name
 	rarity_label.add_theme_color_override("font_color", GameConfig.rarities[rarity_name].color)
 	chance_label.text = "(%s)" % NumberFormat.format_chance(GameConfig.get_combined_chance(pet_data))
@@ -541,7 +576,11 @@ func _hide_details_panel():
 
 # 🔹 Retourne la clé de groupe (espèce + type) d'un pet.
 func _make_group_key(pet_data: Dictionary) -> String:
-	return "%s_%s" % [pet_data.base_name, pet_data.type.name]
+	return DataManager.get_kind_key(pet_data.base_name, pet_data.type.name)
+
+# 🔹 Retourne le nom affiché d'un pet.
+func _get_label(pet_data: Dictionary) -> String:
+	return GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
 
 # 🔹 Regroupe les pets non équipés par espèce et par type.
 func _group_inventory():

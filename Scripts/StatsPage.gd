@@ -37,6 +37,8 @@ func _update_all_stats():
 	%CoinsPerSecondLabel.text = "%.2f/s" % DataManager.get_coins_per_second()
 	%GemsPerSecondLabel.text = "%.4f/s" % DataManager.get_gems_per_second()
 	%IndexCompletionLabel.text = "%.2f%%" % DataManager.get_index_completion()
+	var finished_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
+	%FinishedEggsLabel.text = "%d / %d" % [finished_eggs.done, finished_eggs.total]
 	%RarestPetLabel.text = _get_rarest_pet_text()
 
 # 🔹 Retourne le texte décrivant le pet le plus rare jamais obtenu.
@@ -45,4 +47,4 @@ func _get_rarest_pet_text() -> String:
 	if rarest_pet.is_empty():
 		return "N/A"
 	var chance_text = NumberFormat.format_chance(GameConfig.get_combined_chance(rarest_pet))
-	return "%s (%s)\n%s" % [rarest_pet.base_name, rarest_pet.type.name, chance_text]
+	return "%s\n%s" % [GameConfig.get_pet_label(rarest_pet.base_name, rarest_pet.type.name), chance_text]

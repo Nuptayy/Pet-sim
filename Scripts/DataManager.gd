@@ -7,6 +7,7 @@ signal inventory_updated
 signal total_pet_count_changed(new_count)
 signal equipped_pets_changed
 signal gems_updated(new_gem_count)
+signal team_presets_changed
 signal upgrades_changed
 signal index_status_changed
 signal message_emitted(text)
@@ -23,15 +24,21 @@ var rarest_pet_ever_owned: Dictionary = {}
 var player_inventory: Array[Dictionary] = []
 var equipped_pets: Array[int] = []
 var max_equipped_pets: int = 0
+var team_presets: Dictionary = {}
+var new_slots: Dictionary = {}
 
 var discovered_pets: Dictionary = {}
-var discovered_pet_types: Array[String] = ["Classic"]
+var new_discoveries: Dictionary = {}
+var discovered_pet_types: Array[String] = [GameConfig.BASE_TYPE]
 var auto_delete_filters: Dictionary = {}
 var egg_index_status: Dictionary = {}
 
 var permanent_luck_boost: float = 1.0
 var upgrade_levels: Dictionary = {}
 var offline_hatch_target: String = ""
+
+# --- État Interne ---
+var _owned_counts: Dictionary = {}
 
 
 # --- Messages ---
@@ -43,13 +50,23 @@ func notify(text: String):
 
 # --- Partie Complète ---
 
-# 🔹 Remplace toute la partie par l'état envoyé par le serveur, puis prévient l'interface.
-func load_state(state: Dictionary):
+# 🔹 Remplace toute la partie par l'état envoyé par le serveur, puis prévient l'interface. Au lancement
+# (is_new_session), l'inventaire n'a aucun badge « NEW » ; ensuite, un pet arrivé entre deux états en a un.
+func load_state(state: Dictionary, is_new_session: bool):
 	discovered_pets = {}
-	discovered_pet_types = ["Classic"]
+	new_discoveries = {}
+	discovered_pet_types = [GameConfig.BASE_TYPE]
 	for pet_name in state.discoveries:
 		for type_name in state.discoveries[pet_name]:
 			mark_discovered(pet_name, type_name)
+	var unseen_pets = state.get("new_discoveries", {})
+	for pet_name in unseen_pets:
+		for type_name in unseen_pets[pet_name]:
+			mark_new_discovery(pet_name, type_name)
+	team_presets = {}
+	var saved_teams = state.get("team_presets", {})
+	for preset in saved_teams:
+		team_presets[int(preset)] = saved_teams[preset]
 	egg_index_status = state.index_rewards
 	auto_delete_filters = state.auto_delete_filters
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
@@ -57,12 +74,19 @@ func load_state(state: Dictionary):
 	for upgrade_id in state.upgrades:
 		upgrade_levels[upgrade_id] = int(state.upgrades[upgrade_id])
 	recalculate_stats_from_upgrades()
+	var owned_before = _owned_counts
+	_owned_counts = {}
 	player_inventory = _create_pets(state.pets)
 	player_inventory.sort_custom(func(a, b): return a.unique_id < b.unique_id)
+	if is_new_session:
+		new_slots = {}
+	else:
+		_update_new_slots(owned_before)
 	_set_team_ids(state.team)
 	inventory_updated.emit()
 	total_pet_count_changed.emit(player_inventory.size())
 	equipped_pets_changed.emit()
+	team_presets_changed.emit()
 	upgrades_changed.emit()
 	index_status_changed.emit()
 
@@ -102,22 +126,48 @@ func get_pet_by_id(pet_id: int) -> Dictionary:
 
 # 🔹 Applique en une fois des retraits et des ajouts de pets, rangés {espèce: {type: [numéros]}}, avec un seul signal.
 func apply_inventory_change(removed_ids: Array, added_pets: Dictionary):
+	var owned_before = _owned_counts.duplicate()
 	if not removed_ids.is_empty():
 		var id_set = {}
 		for pet_id in removed_ids:
 			id_set[int(pet_id)] = true
-		player_inventory = player_inventory.filter(func(pet): return not id_set.has(pet.unique_id))
+		var kept: Array[Dictionary] = []
+		for pet in player_inventory:
+			if id_set.has(pet.unique_id):
+				_owned_counts[get_kind_key(pet.base_name, pet.type.name)] -= 1
+			else:
+				kept.append(pet)
+		player_inventory = kept
 	player_inventory.append_array(_create_pets(added_pets))
+	_update_new_slots(owned_before)
 	inventory_updated.emit()
 	total_pet_count_changed.emit(player_inventory.size())
 
-# 🔹 Crée les pets d'un inventaire rangé {espèce: {type: [numéros]}}. Les pets d'une même sorte partagent leurs stats.
+# 🔹 Retourne la clé d'une sorte de pets (espèce + type). Le serveur interdit « _ » dans les noms.
+func get_kind_key(pet_name: String, type_name: String) -> String:
+	return "%s_%s" % [pet_name, type_name]
+
+# 🔹 Retourne combien de pets d'une sorte le joueur possède, équipés compris.
+func get_owned_count(kind_key: String) -> int:
+	return _owned_counts.get(kind_key, 0)
+
+# 🔹 Note les sortes de pets que le joueur n'avait pas avant (badge « NEW » de l'inventaire), et oublie celles qu'il n'a plus.
+func _update_new_slots(owned_before: Dictionary):
+	for kind_key in _owned_counts:
+		if _owned_counts[kind_key] == 0:
+			new_slots.erase(kind_key)
+		elif owned_before.get(kind_key, 0) == 0:
+			new_slots[kind_key] = true
+
+# 🔹 Crée et compte les pets d'un inventaire rangé {espèce: {type: [numéros]}}. Les pets d'une même sorte partagent leurs stats.
 func _create_pets(pets_by_kind: Dictionary) -> Array[Dictionary]:
 	var pets: Array[Dictionary] = []
 	for pet_name in pets_by_kind:
 		for type_name in pets_by_kind[pet_name]:
 			var type_info = GameConfig.get_type_by_name(type_name)
 			var stats = GameConfig.calculate_final_stats(pet_name, type_info)
+			var kind_key = get_kind_key(pet_name, type_name)
+			_owned_counts[kind_key] = _owned_counts.get(kind_key, 0) + pets_by_kind[pet_name][type_name].size()
 			for pet_id in pets_by_kind[pet_name][type_name]:
 				pets.append({"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats})
 	return pets
@@ -129,6 +179,20 @@ func _create_pets(pets_by_kind: Dictionary) -> Array[Dictionary]:
 func set_equipped_pets(pet_ids: Array):
 	_set_team_ids(pet_ids)
 	equipped_pets_changed.emit()
+
+# 🔹 Retient l'équipe enregistrée dans un emplacement (liste de couples [espèce, type]), puis prévient l'interface.
+func set_team_preset(preset: int, pets: Array):
+	team_presets[preset] = pets
+	team_presets_changed.emit()
+
+# 🔹 Retourne le nombre d'équipes que le joueur peut enregistrer (base + amélioration team_presets).
+func get_team_preset_count() -> int:
+	return GameConfig.base_team_presets + int(_get_upgrade_bonus("team_presets"))
+
+# 🔹 Retourne le nombre d'équipes enregistrées possible une fois tous les emplacements achetés.
+func get_max_team_presets() -> int:
+	var upgrade_def = GameConfig.gem_upgrades.get("team_presets", {"max_level": 0, "increase_per_level": 0})
+	return GameConfig.base_team_presets + int(upgrade_def.max_level * upgrade_def.increase_per_level)
 
 # 🔹 Range les numéros des pets équipés, sans prévenir l'interface.
 func _set_team_ids(pet_ids: Array):
@@ -146,6 +210,20 @@ func mark_discovered(pet_name: String, type_name: String):
 	discovered_pets[pet_name][type_name] = true
 	if not type_name in discovered_pet_types:
 		discovered_pet_types.append(type_name)
+
+# 🔹 Signale un pet comme nouveau dans l'index, jusqu'à ce que le joueur l'y voie.
+func mark_new_discovery(pet_name: String, type_name: String):
+	new_discoveries.get_or_add(pet_name, {})[type_name] = true
+
+# 🔹 Oublie des nouveautés que le joueur vient de voir dans l'index, rangées {espèce: [types]}.
+func forget_new_discoveries(pets: Dictionary):
+	for pet_name in pets:
+		for type_name in pets[pet_name]:
+			new_discoveries.get(pet_name, {}).erase(type_name)
+
+# 🔹 Indique si le joueur n'a pas encore vu ce pet dans l'index.
+func is_new_discovery(pet_name: String, type_name: String) -> bool:
+	return new_discoveries.get(pet_name, {}).has(type_name)
 
 # 🔹 Indique si un pet a déjà été découvert dans un type donné.
 func is_discovered(pet_name: String, type_name: String) -> bool:
@@ -170,6 +248,10 @@ func has_index_reward_to_claim() -> bool:
 				return true
 	return false
 
+# 🔹 Retourne les noms de tous les types du jeu.
+func get_all_types() -> Array:
+	return GameConfig.pet_types.map(func(type_info): return type_info.name)
+
 # 🔹 Retourne les noms des types déjà découverts, triés par ordre de rareté.
 func get_discovered_types() -> Array:
 	var types_to_display = []
@@ -179,11 +261,26 @@ func get_discovered_types() -> Array:
 	types_to_display.sort_custom(func(a, b): return GameConfig.get_type_by_name(a).order < GameConfig.get_type_by_name(b).order)
 	return types_to_display
 
-# 🔹 Pourcentage d'espèces découvertes par rapport au nombre total d'espèces.
+# 🔹 Pourcentage d'espèces découvertes, dans n'importe quel type. Les pets secrets ne comptent pas.
 func get_index_completion() -> float:
-	if GameConfig.pet_definitions.size() == 0:
-		return 0.0
-	return (float(discovered_pets.size()) / float(GameConfig.pet_definitions.size())) * 100.0
+	var total = 0
+	var found = 0
+	for egg_def in GameConfig.egg_definitions:
+		for pet_in_egg in egg_def.pets:
+			if not pet_in_egg.name in egg_def.secret_pets:
+				total += 1
+				found += int(discovered_pets.has(pet_in_egg.name))
+	return 0.0 if total == 0 else 100.0 * found / total
+
+# 🔹 Compte les œufs finis {done, total}, dans un type ou dans tous. Un œuf est fini dans un type quand sa récompense est débloquée.
+func get_finished_eggs(type_names: Array) -> Dictionary:
+	var count = {"done": 0, "total": 0}
+	for egg_def in GameConfig.egg_definitions:
+		for type_name in egg_def.rewards:
+			if type_name in type_names:
+				count.total += 1
+				count.done += int(get_index_status(egg_def.name, type_name) != "not_completed")
+	return count
 
 
 # --- Améliorations ---
@@ -219,7 +316,7 @@ func get_index_luck_bonus() -> float:
 
 # 🔹 Retourne le bonus total donné par une amélioration à son niveau actuel.
 func _get_upgrade_bonus(upgrade_id: String) -> float:
-	return GameConfig.gem_upgrades[upgrade_id].increase_per_level * get_upgrade_level(upgrade_id)
+	return GameConfig.gem_upgrades.get(upgrade_id, {}).get("increase_per_level", 0) * get_upgrade_level(upgrade_id)
 
 
 # --- Stats Dérivées ---

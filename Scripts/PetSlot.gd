@@ -3,6 +3,7 @@ extends Button
 
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
+const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const EQUIPPED_STYLE = preload("res://style/equipped_style.tres")
 
 # --- Références aux Nœuds ---
@@ -13,7 +14,7 @@ const EQUIPPED_STYLE = preload("res://style/equipped_style.tres")
 
 # 🔹 Configure le slot avec la vignette et l'infobulle d'un pet.
 func setup(pet_instance: Dictionary):
-	tooltip_text = "%s (%s)" % [pet_instance.base_name, pet_instance.type.name]
+	tooltip_text = GameConfig.get_pet_label(pet_instance.base_name, pet_instance.type.name)
 	icon_rect.texture = PetIconCache.get_icon(pet_instance.base_name, pet_instance.type)
 	_update_equipped_style(pet_instance.get("unique_id", -1))
 
@@ -24,39 +25,11 @@ func setup_grouped(pet_group: Dictionary):
 	%CountLabel.visible = pet_group.count > 1
 
 
-# --- Badge "Nouveau" ---
+# --- Badge « NEW » ---
 
-# 🔹 Affiche un petit cercle rouge "!" en haut à droite du slot.
-func show_new_badge():
-	if has_node("NewBadge"):
-		return
-	var badge = Panel.new()
-	badge.name = "NewBadge"
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	badge.offset_left = -26
-	badge.offset_top = 3
-	badge.offset_right = -3
-	badge.offset_bottom = 26
-	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.95, 0.12, 0.12, 1.0)
-	style.set_corner_radius_all(12)
-	badge.add_theme_stylebox_override("panel", style)
-	var label = Label.new()
-	label.text = "!"
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", Color.WHITE)
-	label.add_theme_font_size_override("font_size", 13)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_child(label)
-	add_child(badge)
-
-# 🔹 Retire le badge "Nouveau".
-func hide_new_badge():
-	if has_node("NewBadge"):
-		get_node("NewBadge").queue_free()
+# 🔹 Affiche ou retire le badge d'une nouvelle case.
+func set_new_badge(is_shown: bool):
+	SlotBadges.set_new_badge(self, is_shown)
 
 
 # --- Marque de Suppression ---
