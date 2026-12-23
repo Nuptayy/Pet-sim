@@ -6,7 +6,7 @@ A small incremental game made with **Godot 4.6** where you open eggs to get pets
 
 It's a personal project, I'm the only one working on it, and it's not meant to be sold. I'm not a pro dev, so don't expect perfect code, I'm learning as I go.
 
-**The game is online only**: you need an account, and the server rolls the pets and keeps your progress. This repo is the game client, the server code lives in its own private repo.
+**The game is online only**: you need an account, and the server rolls the pets and keeps your progress. This repo is the game client, the server code lives in its own private repo. Updates are mandatory: the server refuses older versions of the game, even in the middle of a session.
 
 ## What's in the game right now
 
@@ -16,6 +16,7 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
 - **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
 - **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
+- **Achievements** : tiers and one-off feats that give gems, a title to show off, and permanent luck for the hardest ones.
 - **Auto-delete** : pick which rarities/types get deleted automatically when hatched.
 - **Lock** : protect a pet you want to keep. Every copy of it, even the ones you hatch later, can't be deleted (auto-delete included) or fused until you unlock it.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.

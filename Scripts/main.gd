@@ -39,9 +39,9 @@ func _ready():
 	hatching_screen.hatch_requested.connect(on_hatch_requested)
 	inventory_screen.close_requested.connect(func(): set_game_state("hatching"))
 	index_screen.close_requested.connect(index_screen.hide)
-	hatching_screen.get_node("%GemShopButton").pressed.connect(gem_shop.show)
-	hatching_screen.get_node("%IndexButton").pressed.connect(index_screen.show)
-	hatching_screen.get_node("%AchievementsButton").pressed.connect(achievements_menu.show)
+	hatching_screen.get_node("%GemShopButton").pressed.connect(_open_menu.bind(gem_shop))
+	hatching_screen.get_node("%IndexButton").pressed.connect(_open_menu.bind(index_screen))
+	hatching_screen.get_node("%AchievementsButton").pressed.connect(_open_menu.bind(achievements_menu))
 	hatching_logic.animation_started.connect(func(): set_game_state("animating"))
 	hatching_logic.animation_finished.connect(func(): set_game_state("hatching"))
 	hatching_logic.auto_hatch_ended.connect(_show_auto_hatch_recap)
@@ -79,7 +79,7 @@ func _input(event: InputEvent):
 	if event.is_action_pressed("toggle_auto") and hatching_logic.auto_hatch_enabled:
 		hatching_logic.auto_hatch_enabled = false
 		return
-	if not hatching_screen.visible or hatching_logic.is_hatching:
+	if not hatching_screen.visible:
 		return
 	var selected_egg = hatching_screen.get_selected_egg_name()
 	if selected_egg.is_empty():
@@ -143,11 +143,21 @@ func _toggle_inventory():
 		set_game_state("inventory")
 
 
+# 🔹 Ouvre un menu par-dessus les œufs, sauf si une éclosion vient d'être demandée : elle se jouerait derrière.
+func _open_menu(menu: Control):
+	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
+		menu.show()
+
+# 🔹 Indique si un menu est ouvert par-dessus les œufs (boutique, index, succès, auto-delete).
+func _is_menu_open() -> bool:
+	return [gem_shop, index_screen, achievements_menu, hatching_screen.auto_delete_menu].any(func(menu): return menu.visible)
+
+
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
-# 🔹 Reçoit et transmet les demandes d'éclosion au système de logique.
+# 🔹 Reçoit et transmet les demandes d'éclosion au système de logique, sauf si un menu est ouvert par-dessus les œufs.
 func on_hatch_requested(egg_name: String, count: int):
-	if hatching_logic.is_hatching:
+	if hatching_logic.is_hatching or _is_menu_open():
 		return
 	hatching_logic.on_hatch_requested(egg_name, count)
 

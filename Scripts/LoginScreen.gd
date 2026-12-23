@@ -61,7 +61,8 @@ func _submit():
 	else:
 		result = await Backend.login(pseudo_edit.text.strip_edges(), password_edit.text)
 	_set_waiting(false)
-	if result.ok:
+	# Jeu dépassé : l'écran de lancement demande la mise à jour.
+	if result.ok or result.error == "client_outdated":
 		get_tree().change_scene_to_file(BOOT_SCENE_PATH)
 		return
 	message_label.text = AccountMessages.get_text(result)

@@ -128,12 +128,14 @@ func register(pseudo: String, email: String, password: String) -> Dictionary:
 func login(pseudo: String, password: String) -> Dictionary:
 	return _keep_new_login(await _ask_once(HTTPClient.METHOD_POST, "/v1/auth/login", {"pseudo": pseudo, "password": password}))
 
-# 🔹 Déconnecte ce PC, même si le serveur ne répond pas.
-func logout():
+# 🔹 Déconnecte ce PC, même si le serveur ne répond pas, et retourne sa réponse.
+func logout() -> Dictionary:
+	var result = {"ok": true}
 	var login = _get_login()
 	if login.get("login_id", "") == _login_id and not login.is_empty():
-		await _ask_once(HTTPClient.METHOD_POST, "/v1/auth/logout", {"refresh_token": login.refresh_token})
+		result = await _ask_once(HTTPClient.METHOD_POST, "/v1/auth/logout", {"refresh_token": login.refresh_token})
 	_forget_login()
+	return result
 
 # 🔹 Change le mot de passe ; le serveur déconnecte les autres appareils et donne de nouveaux jetons à celui-ci.
 func change_password(old_password: String, new_password: String) -> Dictionary:
@@ -197,6 +199,7 @@ func _with_session(request: Callable) -> Dictionary:
 # 🔹 Envoie une requête JSON et retourne {status, content, is_final} ; is_final est faux s'il faut réessayer plus tard.
 func _ask(method: int, path: String, body: Dictionary, token: String, is_repeatable: bool) -> Dictionary:
 	var headers = PackedStringArray(JSON_HEADERS)
+	headers.append("X-Client-Version: " + GameConfig.get_client_version())
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var text = "" if body.is_empty() else JSON.stringify(body)

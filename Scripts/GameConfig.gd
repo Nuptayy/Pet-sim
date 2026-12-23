@@ -27,6 +27,7 @@ const TYPE_SHADERS = {
 
 # --- Définitions Reçues du Serveur ---
 var version: int = 0
+var min_client_version: String = "0.0.0"
 var rarities: Dictionary = {}
 var pet_types: Array[Dictionary] = []
 var pet_definitions: Dictionary = {}
@@ -63,9 +64,10 @@ func apply(config: Dictionary) -> bool:
 	_read_achievements(config.get("achievements", {}))
 	return true
 
-# 🔹 Indique si cette version du jeu est trop ancienne pour le serveur.
+# 🔹 Indique si cette version du jeu est trop ancienne pour le serveur, et retient celle qu'il demande.
 func is_client_outdated(config: Dictionary) -> bool:
-	var needed = str(config.get("min_client_version", "0.0.0")).split(".")
+	min_client_version = str(config.get("min_client_version", "0.0.0"))
+	var needed = min_client_version.split(".")
 	var current = get_client_version().split(".")
 	for i in range(needed.size()):
 		var current_part = current[i].to_int() if i < current.size() else 0

@@ -157,16 +157,16 @@ func logout():
 	_server.set_insisting(false)
 	await _beat()
 	_is_playing = false
-	await _in_turn(_server.logout)
+	var result = await _in_turn(_server.logout)
 	_server.set_insisting(true)
-	_leave_game(LOGIN_SCENE_PATH)
+	_leave_game(BOOT_SCENE_PATH if result.get("error", "") == "client_outdated" else LOGIN_SCENE_PATH)
 
-# 🔹 Quitte la partie si la connexion de ce PC n'est plus la bonne, puis retourne le résultat.
+# 🔹 Quitte la partie si la connexion de ce PC n'est plus la bonne, ou si une nouvelle version du jeu est sortie, puis retourne le résultat.
 func _check_login(result: Dictionary) -> Dictionary:
 	var error = result.get("error", "")
 	if error == "login_required":
 		_leave_game(LOGIN_SCENE_PATH)
-	elif error == "login_changed":
+	elif error in ["login_changed", "client_outdated"]:
 		_leave_game(BOOT_SCENE_PATH)
 	return result
 

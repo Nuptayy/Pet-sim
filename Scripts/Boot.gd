@@ -40,17 +40,19 @@ func _start():
 	elif result.error in ["config_changed", "login_changed"]:
 		_start()
 	else:
-		_show_problem(result.error)
+		_show_problem(result)
 
 # 🔹 Affiche l'étape en cours.
 func _show_step(text: String):
 	%StatusLabel.text = text
 
 # 🔹 Explique pourquoi le jeu ne peut pas démarrer, avec les boutons utiles.
-func _show_problem(error: String):
-	var is_outdated = error == "client_outdated"
+func _show_problem(result: Dictionary):
+	var is_outdated = result.error == "client_outdated"
 	if is_outdated:
-		_show_step("Une nouvelle version du jeu est nécessaire pour continuer.")
+		_show_step("Une nouvelle version du jeu est sortie : il faut l'installer pour continuer.\nTa version : %s. Nouvelle version : %s." % [
+			GameConfig.get_client_version(), result.get("min_client_version", GameConfig.min_client_version)
+		])
 	else:
 		_show_step("Le serveur a un problème. Réessaie dans un moment.")
 	%DownloadButton.visible = is_outdated
