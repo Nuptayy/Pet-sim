@@ -6,7 +6,7 @@ signal slot_clicked(pet_instance)
 
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
-const EQUIPPED_STYLE = preload("res://style/equipped_style.tres")
+const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 
 # --- Références aux Nœuds ---
 @onready var icon_rect: TextureRect = %PetIcon
@@ -24,7 +24,7 @@ func _ready():
 
 # --- Méthodes Publiques ---
 
-# 🔹 Configure le slot avec les données d'un pet ou le met en état "vide".
+# 🔹 Configure le slot avec les données d'un pet, entouré de la couleur de sa rareté, ou le met en état "vide".
 func setup(pet_instance_or_null):
 	_pet_instance = pet_instance_or_null
 	tooltip_text = ""
@@ -32,8 +32,6 @@ func setup(pet_instance_or_null):
 	if not (_pet_instance is Dictionary) or not GameConfig.pet_definitions.has(_pet_instance.base_name):
 		_pet_instance = null
 		disabled = true
-		if has_theme_stylebox_override("normal"):
-			remove_theme_stylebox_override("normal")
 		return
 	disabled = false
 	var stats = _pet_instance.stats
@@ -41,7 +39,7 @@ func setup(pet_instance_or_null):
 		GameConfig.get_pet_label(_pet_instance.base_name, _pet_instance.type.name),
 		stats.CoinBoost, stats.LuckBoost, stats.GemBoost
 	]
-	add_theme_stylebox_override("normal", EQUIPPED_STYLE)
+	SlotBadges.set_frame(self, GameConfig.get_rarity_color(_pet_instance.base_name))
 	icon_rect.texture = PetIconCache.get_icon(_pet_instance.base_name, _pet_instance.type)
 
 

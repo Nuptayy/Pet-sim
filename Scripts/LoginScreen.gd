@@ -42,6 +42,7 @@ func _set_mode(is_signing_up: bool):
 	%TitleLabel.text = "Créer un compte" if is_signing_up else "Connexion"
 	submit_button.text = "Créer mon compte" if is_signing_up else "Se connecter"
 	mode_button.text = "J'ai déjà un compte" if is_signing_up else "Créer un compte"
+	%PublicPseudoLabel.visible = is_signing_up
 	email_edit.visible = is_signing_up
 	confirmation_edit.visible = is_signing_up
 	message_label.text = ""

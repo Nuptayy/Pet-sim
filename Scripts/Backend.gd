@@ -294,6 +294,35 @@ func set_luck_percent(percent: int) -> Dictionary:
 		func(answer): DataManager.luck_percent = int(answer.luck_percent))
 
 
+# 🔹 Ouvre ou ferme le profil et l'index du joueur aux autres joueurs.
+func set_private_mode(is_on: bool) -> Dictionary:
+	return await _act("/v1/settings/private", {"private": is_on},
+		func(answer): DataManager.is_private = answer.private)
+
+
+# --- Autres Joueurs ---
+
+# 🔹 Retourne les premiers d'un classement (entries) et la place du joueur (me : null s'il n'est pas classé).
+func get_leaderboard(leaderboard_id: String) -> Dictionary:
+	return await _browse(HTTPClient.METHOD_POST, "/v1/leaderboards", {"leaderboard": leaderboard_id})
+
+# 🔹 Retourne les joueurs connectés en ce moment. Ceux en mode privé sont seulement comptés.
+func get_online_players() -> Dictionary:
+	return await _browse(HTTPClient.METHOD_GET, "/v1/players/online")
+
+# 🔹 Retourne le profil d'un joueur, avec son index.
+func get_player_profile(pseudo: String) -> Dictionary:
+	return await _browse(HTTPClient.METHOD_POST, "/v1/players/profile", {"pseudo": pseudo})
+
+# 🔹 Envoie une lecture sur les autres joueurs : elle ne change rien à la partie, donc pas à sa révision.
+func _browse(method: int, path: String, body: Dictionary = {}) -> Dictionary:
+	var answer = _check_login(await _in_turn(_server.play.bind(method, path, body)))
+	if _is_config_outdated(answer):
+		_leave_game(BOOT_SCENE_PATH)
+		return {"ok": false, "error": "config_changed"}
+	return answer
+
+
 # --- Réponses des Actions ---
 
 # 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), et met à jour les jauges.

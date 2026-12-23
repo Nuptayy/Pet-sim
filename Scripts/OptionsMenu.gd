@@ -89,6 +89,13 @@ func _on_confirm_delete_toggled(is_on: bool):
 	if _is_loading_settings: return
 	SaveManager.update_setting("gameplay/confirm_delete", is_on)
 
+# 🔹 Ouvre ou ferme le profil du joueur aux autres, la case bloquée jusqu'à la réponse. Elle montre ensuite ce que le serveur a gardé.
+func _on_private_mode_toggled(is_on: bool):
+	%PrivateModeCheckbox.disabled = true
+	await Backend.set_private_mode(is_on)
+	%PrivateModeCheckbox.disabled = false
+	%PrivateModeCheckbox.set_pressed_no_signal(DataManager.is_private)
+
 # 🔹 Montre la luck choisie pendant que le slider bouge. Elle est envoyée au serveur une fois qu'il s'arrête.
 func _on_luck_changed(percent: float):
 	_show_luck_value(int(percent))
@@ -127,6 +134,7 @@ func _connect_signals():
 	vsync_checkbox.toggled.connect(_on_vsync_toggled)
 	fps_limit_button.item_selected.connect(_on_fps_limit_changed)
 	confirm_delete_checkbox.toggled.connect(_on_confirm_delete_toggled)
+	%PrivateModeCheckbox.toggled.connect(_on_private_mode_toggled)
 	luck_slider.value_changed.connect(_on_luck_changed)
 	luck_timer.timeout.connect(_send_luck)
 	%BackButton.pressed.connect(func(): back_pressed.emit())
@@ -143,6 +151,9 @@ func _load_and_display_settings():
 			break
 	quality_button.select(SaveManager.load_setting("display/quality_index", 2))
 	confirm_delete_checkbox.button_pressed = SaveManager.load_setting("gameplay/confirm_delete", true)
+	%PrivateModeCheckbox.visible = DataManager.can_be_private
+	if not %PrivateModeCheckbox.disabled:
+		%PrivateModeCheckbox.set_pressed_no_signal(DataManager.is_private)
 	%LuckSettings.visible = DataManager.can_set_luck
 	_show_used_luck()
 	await get_tree().process_frame

@@ -27,6 +27,11 @@ func setup_grouped(pet_group: Dictionary):
 		SlotBadges.add_padlock(self)
 
 
+# 🔹 Entoure la case de la couleur de la rareté du pet.
+func show_rarity(pet_name: String):
+	SlotBadges.set_frame(self, GameConfig.get_rarity_color(pet_name))
+
+
 # --- Badge « NEW » ---
 
 # 🔹 Affiche ou retire le badge d'une nouvelle case.

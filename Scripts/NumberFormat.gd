@@ -21,6 +21,15 @@ static func format_short(value: float) -> String:
 			return _trim_zeros(floorf(value / (suffix[0] / 100.0)) / 100.0) + suffix[1]
 	return str(int(value))
 
+# 🔹 Formate un compte exact, par groupes de trois chiffres (1 234 567), ou en court à partir d'un milliard.
+static func format_exact(value: float) -> String:
+	if value >= 1e9:
+		return format_short(value)
+	var text = str(int(value))
+	for i in range(text.length() - 3, 0, -3):
+		text = text.insert(i, " ")
+	return text
+
 # 🔹 Formate une durée en heures, arrondie vers le bas au dixième (0.4 h, 10 h).
 static func format_hours(seconds: float) -> String:
 	return "%s h" % _trim_zeros(floorf(seconds / 360.0) / 10.0)
@@ -39,6 +48,11 @@ static func format_chance(chance_percent: float) -> String:
 	if chance_percent <= 0.0:
 		return "1 in ∞"
 	return "1 in %s" % _with_suffix(100.0 / chance_percent, 1)
+
+# 🔹 Formate un compte à rebours : « 4 j 13 h 05 min 12 s », sans les jours quand il en reste moins d'un.
+static func format_countdown(seconds: int) -> String:
+	var text = "%d h %02d min %02d s" % [(seconds % 86400) / 3600, (seconds % 3600) / 60, seconds % 60]
+	return text if seconds < 86400 else "%d j %s" % [seconds / 86400, text]
 
 # 🔹 Formate une durée en secondes sous la forme HH:MM:SS.
 static func format_duration(seconds: int) -> String:

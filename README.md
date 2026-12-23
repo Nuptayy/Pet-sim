@@ -27,6 +27,8 @@ Windows may show a "Windows protected your PC" warning because the game isn't si
 - **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
 - **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
 - **Achievements** : tiers and one-off feats that give gems, a title to show off, and permanent luck for the hardest ones.
+- **Leaderboards** : eggs opened (all time and this week), rarest pet, coins, gems, playtime and more. Your username is always listed.
+- **Player profiles** : open someone's profile from a leaderboard, the list of online players or a search, and browse their index. Private mode closes your own profile and index to others.
 - **Auto-delete** : pick which rarities/types get deleted automatically when hatched.
 - **Lock** : protect a pet you want to keep. Every copy of it, even the ones you hatch later, can't be deleted (auto-delete included) or fused until you unlock it.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.

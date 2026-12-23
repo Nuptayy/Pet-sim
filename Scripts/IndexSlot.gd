@@ -4,6 +4,7 @@ extends PanelContainer
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
+const OtherPets = preload("res://Scripts/OtherPets.gd")
 const SECRET_BORDER_WIDTH = 2
 
 # --- Références aux Nœuds ---
@@ -21,6 +22,11 @@ func setup(pet_name: String, type_info: Dictionary, is_discovered: bool):
 		return
 	pet_name_label.text = "???"
 	icon_rect.texture = PetIconCache.get_icon(pet_name, {}, true)
+
+# 🔹 Montre un pet d'un autre joueur, avec son type. Un secret que le joueur n'a pas trouvé reste caché.
+func setup_other_player_pet(pet_name: String, type_name: String):
+	pet_name_label.text = OtherPets.get_label(pet_name, type_name)
+	icon_rect.texture = OtherPets.get_icon(pet_name, type_name)
 
 # 🔹 Entoure la case d'un pet secret et la marque d'un tampon : il ne compte pas pour finir l'œuf.
 func mark_as_secret():

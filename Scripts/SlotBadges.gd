@@ -1,6 +1,6 @@
 # SlotBadges.gd
 # Marques posées sur la case d'un pet : « NEW » en haut à gauche, « SECRET » en diagonale en haut à droite,
-# cadenas en bas à droite.
+# cadenas en bas à droite. Et le cadre de couleur d'une case ou d'une ligne.
 extends RefCounted
 
 # --- Constantes ---
@@ -15,6 +15,9 @@ const PADLOCK_TEXTURE = preload("res://Assets/UI/padlock.svg")
 const PADLOCK_NAME = "Padlock"
 const PADLOCK_SIZE = Vector2(30, 30)
 const PADLOCK_MARGIN = 4.0
+const FRAME_NAME = "Frame"
+const FRAME_WIDTH = 3
+const FRAME_RADIUS = 4
 
 
 # --- Méthodes Publiques ---
@@ -71,6 +74,23 @@ static func add_padlock(slot: Control):
 	padlock.offset_top = -PADLOCK_MARGIN - PADLOCK_SIZE.y
 	padlock.offset_right = -PADLOCK_MARGIN
 	padlock.offset_bottom = -PADLOCK_MARGIN
+
+
+# 🔹 Entoure une case ou une ligne d'un cadre de couleur, sans changer sa taille. Un nouveau cadre remplace l'ancien.
+static func set_frame(control: Control, color: Color):
+	var frame = control.get_node_or_null(FRAME_NAME)
+	if frame == null:
+		frame = Panel.new()
+		frame.name = FRAME_NAME
+		frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		control.add_child(frame)
+		frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var style = StyleBoxFlat.new()
+	style.draw_center = false
+	style.border_color = color
+	style.set_border_width_all(FRAME_WIDTH)
+	style.set_corner_radius_all(FRAME_RADIUS)
+	frame.add_theme_stylebox_override("panel", style)
 
 
 # --- Méthodes Internes ---

@@ -142,6 +142,7 @@ func redraw_inventory():
 		var slot = PET_SLOT_SCENE.instantiate()
 		pet_grid.add_child(slot)
 		slot.setup_grouped(pet_group)
+		slot.show_rarity(pet_group.data.base_name)
 		slot.pressed.connect(_on_slot_pressed.bind(pet_group.key))
 		_slots_by_key[pet_group.key] = slot
 		if DataManager.new_slots.has(pet_group.key):

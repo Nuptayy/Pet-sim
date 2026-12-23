@@ -39,7 +39,6 @@ var can_lock_pets: bool = false
 
 var discovered_pets: Dictionary = {}
 var new_discoveries: Dictionary = {}
-var discovered_pet_types: Array[String] = [GameConfig.BASE_TYPE]
 var auto_delete_filters: Dictionary = {}
 var egg_index_status: Dictionary = {}
 var pity: Dictionary = {}
@@ -53,6 +52,8 @@ var title: Dictionary = {}
 var permanent_luck_boost: float = 1.0
 var luck_percent: int = 100
 var can_set_luck: bool = false
+var is_private: bool = false
+var can_be_private: bool = false
 var upgrade_levels: Dictionary = {}
 var offline_hatch_target: String = ""
 
@@ -74,7 +75,6 @@ func notify(text: String):
 func load_state(state: Dictionary, is_new_session: bool):
 	discovered_pets = {}
 	new_discoveries = {}
-	discovered_pet_types = [GameConfig.BASE_TYPE]
 	for pet_name in state.discoveries:
 		for type_name in state.discoveries[pet_name]:
 			mark_discovered(pet_name, type_name)
@@ -96,6 +96,8 @@ func load_state(state: Dictionary, is_new_session: bool):
 	auto_delete_filters = state.auto_delete_filters
 	can_set_luck = state.has("luck_percent")
 	luck_percent = int(state.get("luck_percent", 100))
+	can_be_private = state.has("private")
+	is_private = state.get("private", false)
 	pity = state.get("pity", {})
 	has_achievements = state.has("achievements")
 	claimed_tiers = _to_int_values(state.get("achievements", {}))
@@ -253,14 +255,19 @@ func _set_team_ids(pet_ids: Array):
 
 
 # --- Index ---
+#
+# Un index est rangé {pets: {espèce: {type: true}}, rewards: {œuf: {type: statut}}}. Les fonctions qui en prennent un
+# servent aussi à l'index d'un autre joueur ; sans argument, c'est celui du joueur.
+
+# 🔹 Retourne l'index du joueur.
+func get_own_index() -> Dictionary:
+	return {"pets": discovered_pets, "rewards": egg_index_status}
 
 # 🔹 Enregistre un pet comme découvert.
 func mark_discovered(pet_name: String, type_name: String):
 	if not discovered_pets.has(pet_name):
 		discovered_pets[pet_name] = {}
 	discovered_pets[pet_name][type_name] = true
-	if not type_name in discovered_pet_types:
-		discovered_pet_types.append(type_name)
 
 # 🔹 Signale un pet comme nouveau dans l'index, jusqu'à ce que le joueur l'y voie.
 func mark_new_discovery(pet_name: String, type_name: String):
@@ -277,12 +284,12 @@ func is_new_discovery(pet_name: String, type_name: String) -> bool:
 	return new_discoveries.get(pet_name, {}).has(type_name)
 
 # 🔹 Indique si un pet a déjà été découvert dans un type donné.
-func is_discovered(pet_name: String, type_name: String) -> bool:
-	return discovered_pets.get(pet_name, {}).has(type_name)
+func is_discovered(pet_name: String, type_name: String, index: Dictionary = get_own_index()) -> bool:
+	return index.pets.get(pet_name, {}).has(type_name)
 
 # 🔹 Retourne le statut de la récompense d'index d'un œuf pour un type donné.
-func get_index_status(egg_name: String, type_name: String) -> String:
-	return egg_index_status.get(egg_name, {}).get(type_name, "not_completed")
+func get_index_status(egg_name: String, type_name: String, index: Dictionary = get_own_index()) -> String:
+	return index.rewards.get(egg_name, {}).get(type_name, "not_completed")
 
 # 🔹 Modifie le statut de la récompense d'index d'un œuf, puis prévient l'interface.
 func set_index_status(egg_name: String, type_name: String, status: String):
@@ -303,40 +310,36 @@ func has_index_reward_to_claim() -> bool:
 func get_all_types() -> Array:
 	return GameConfig.pet_types.map(func(type_info): return type_info.name)
 
-# 🔹 Retourne les noms des types déjà découverts, triés par ordre de rareté.
-func get_discovered_types() -> Array:
-	var types_to_display = []
-	for type_name in discovered_pet_types:
-		if not GameConfig.get_type_by_name(type_name).is_empty():
-			types_to_display.append(type_name)
-	types_to_display.sort_custom(func(a, b): return GameConfig.get_type_by_name(a).order < GameConfig.get_type_by_name(b).order)
-	return types_to_display
+# 🔹 Retourne les noms des types déjà découverts, triés par ordre de rareté. Le type de base y est toujours.
+func get_discovered_types(index: Dictionary = get_own_index()) -> Array:
+	return get_all_types().filter(func(type_name):
+		return type_name == GameConfig.BASE_TYPE or index.pets.values().any(func(types): return types.has(type_name)))
 
 # 🔹 Pourcentage d'espèces découvertes, dans n'importe quel type. Les pets secrets ne comptent pas.
-func get_index_completion() -> float:
+func get_index_completion(index: Dictionary = get_own_index()) -> float:
 	var total = 0
 	var found = 0
 	for egg_def in GameConfig.egg_definitions:
 		for pet_in_egg in egg_def.pets:
 			if not pet_in_egg.name in egg_def.secret_pets:
 				total += 1
-				found += int(discovered_pets.has(pet_in_egg.name))
+				found += int(index.pets.has(pet_in_egg.name))
 	return 0.0 if total == 0 else 100.0 * found / total
 
 # 🔹 Indique si un œuf est fini dans un type : tous ses pets non secrets sont découverts, qu'il ait une récompense ou non.
 # Une récompense débloquée le reste, même si l'œuf reçoit un nouveau pet plus tard.
-func is_egg_finished(egg_def: Dictionary, type_name: String) -> bool:
-	if get_index_status(egg_def.name, type_name) != "not_completed":
+func is_egg_finished(egg_def: Dictionary, type_name: String, index: Dictionary = get_own_index()) -> bool:
+	if get_index_status(egg_def.name, type_name, index) != "not_completed":
 		return true
-	return egg_def.pets.all(func(pet): return pet.name in egg_def.secret_pets or is_discovered(pet.name, type_name))
+	return egg_def.pets.all(func(pet): return pet.name in egg_def.secret_pets or is_discovered(pet.name, type_name, index))
 
 # 🔹 Compte les œufs finis {done, total} dans des types. Chaque œuf compte une fois par type, même sans récompense.
-func get_finished_eggs(type_names: Array) -> Dictionary:
+func get_finished_eggs(type_names: Array, index: Dictionary = get_own_index()) -> Dictionary:
 	var count = {"done": 0, "total": 0}
 	for egg_def in GameConfig.egg_definitions:
 		for type_name in type_names:
 			count.total += 1
-			count.done += int(is_egg_finished(egg_def, type_name))
+			count.done += int(is_egg_finished(egg_def, type_name, index))
 	return count
 
 
@@ -392,7 +395,7 @@ func set_title(new_title):
 
 # 🔹 Retourne le texte du titre affiché par le joueur, ou une chaîne vide.
 func get_title_text() -> String:
-	return "" if title.is_empty() else GameConfig.achievements[title.achievement_id].tiers[title.tier - 1].title
+	return GameConfig.get_title_text(title)
 
 # 🔹 Retourne la valeur actuelle de ce que compte un succès, comme _statistics sur le serveur.
 func get_achievement_value(achievement_id: String) -> float:

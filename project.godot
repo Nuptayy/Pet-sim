@@ -19,7 +19,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="egg openning simulator"
-config/version="0.2.0"
+config/version="0.3.0"
 run/main_scene="uid://73kfiebexev1"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"

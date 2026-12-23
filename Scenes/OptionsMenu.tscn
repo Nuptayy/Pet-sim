@@ -84,6 +84,14 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Confirmer avant de supprimer"
 
+[node name="PrivateModeCheckbox" type="CheckBox" parent="VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Les autres joueurs ne peuvent plus ouvrir ton profil ni ton index,
+et tu n'es plus dans la liste des joueurs connectés.
+Tu restes visible dans les classements."
+text = "Mode privé"
+
 [node name="LuckSettings" type="HBoxContainer" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2

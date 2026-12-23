@@ -34,6 +34,7 @@ var pet_definitions: Dictionary = {}
 var egg_definitions: Array[Dictionary] = []
 var gem_upgrades: Dictionary = {}
 var achievements: Dictionary = {}
+var leaderboards: Dictionary = {}
 var models: Dictionary = {}
 
 # --- Réglages Reçus du Serveur ---
@@ -62,6 +63,8 @@ func apply(config: Dictionary) -> bool:
 	_read_eggs(config.eggs)
 	_read_upgrades(config.upgrades)
 	_read_achievements(config.get("achievements", {}))
+	# Rangés {statistique: {name, description}}, dans l'ordre d'affichage (aucun avec un serveur plus ancien).
+	leaderboards = config.get("leaderboards", {})
 	return true
 
 # 🔹 Indique si cette version du jeu est trop ancienne pour le serveur, et retient celle qu'il demande.
@@ -201,6 +204,16 @@ func get_type_by_order(type_order: int) -> Dictionary:
 func get_pet_label(pet_name: String, type_name: String) -> String:
 	return pet_name if type_name == BASE_TYPE else "%s (%s)" % [pet_name, type_name]
 
+# 🔹 Indique si une espèce est un pet secret d'un œuf : elle reste cachée tant que le joueur ne l'a pas trouvée.
+func is_secret_pet(pet_name: String) -> bool:
+	return egg_definitions.any(func(egg_def): return pet_name in egg_def.secret_pets)
+
+# 🔹 Retourne le texte d'un titre {achievement_id, tier}, ou une chaîne vide s'il n'y en a pas.
+func get_title_text(title) -> String:
+	if title == null or title.is_empty():
+		return ""
+	return achievements[title.achievement_id].tiers[int(title.tier) - 1].title
+
 # 🔹 Retourne la couleur des pets secrets de l'index.
 func get_secret_color() -> Color:
 	return rarities.get(SECRET_RARITY, {}).get("color", Color.WHITE)
@@ -217,6 +230,10 @@ func get_rarity_for_chance(chance: float) -> String:
 # 🔹 Retourne la rareté d'une espèce de pet, déduite de sa chance de base dans son œuf.
 func get_pet_rarity(pet_name: String) -> String:
 	return get_rarity_for_chance(get_pet_base_chance(pet_name))
+
+# 🔹 Retourne la couleur de la rareté d'une espèce de pet.
+func get_rarity_color(pet_name: String) -> Color:
+	return rarities[get_pet_rarity(pet_name)].color
 
 # 🔹 Retourne l'ordre de rareté d'une espèce de pet.
 func get_rarity_order(pet_name: String) -> int:

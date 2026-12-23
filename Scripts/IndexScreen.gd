@@ -1,5 +1,5 @@
 # IndexScreen.gd
-extends PanelContainer
+extends ColorRect
 
 # --- Signaux ---
 signal close_requested
@@ -7,15 +7,19 @@ signal close_requested
 # --- Constantes ---
 const INDEX_SLOT_SCENE = preload("res://Scenes/IndexSlot.tscn")
 const INDEX_REWARD_PANEL_SCENE = preload("res://Scenes/IndexRewardPanel.tscn")
+const OtherPets = preload("res://Scripts/OtherPets.gd")
 const NEW_MARK_TEXTURE = preload("res://Assets/UI/new_mark.svg")
-const NEW_MARK_WIDTH = 14
+const NEW_MARK_SIZE = 13.0
 const PETS_PER_ROW = 6
+const OWN_INDEX_TITLE = "Pet Index"
 
 # --- Références aux Nœuds ---
 @onready var tab_container: TabContainer = %IndexTabContainer
 @onready var close_button: Button = %CloseButton
 
 # --- État ---
+# Index montré : celui d'un autre joueur, en lecture seule, ou vide pour celui du joueur.
+var _visited_index: Dictionary = {}
 var _new_slots: Dictionary = {}
 var _opened_types: Dictionary = {}
 var _seen_pets: Dictionary = {}
@@ -29,11 +33,18 @@ func _ready():
 	visibility_changed.connect(_on_visibility_changed)
 	tree_exiting.connect(_end_visit)
 	tab_container.tab_changed.connect(func(_tab): _on_tab_shown())
+	tab_container.get_tab_bar().draw.connect(_draw_new_marks)
 
 # 🔹 Fermer le jeu termine aussi la visite, tant que la requête peut encore partir.
 func _notification(what: int):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_end_visit()
+
+# 🔹 Un clic à côté du panneau ferme l'index. Le deuxième clic d'un double-clic ne compte pas : c'est celui du bouton qui
+# vient de l'ouvrir.
+func _gui_input(event: InputEvent):
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not event.double_click:
+		close_requested.emit()
 
 # 🔹 Tab passe au type suivant, Maj+Tab au précédent (en boucle).
 func _input(event: InputEvent):
@@ -53,6 +64,12 @@ func _input(event: InputEvent):
 
 # --- Méthodes Publiques ---
 
+# 🔹 Ouvre l'index d'un autre joueur, rangé comme DataManager.get_own_index(), en lecture seule.
+func show_player_index(pseudo: String, index: Dictionary):
+	_visited_index = index
+	%TitleLabel.text = "Index de %s" % pseudo
+	show()
+
 # 🔹 Construit ou reconstruit l'affichage complet de l'index, en gardant l'onglet ouvert.
 func build_index():
 	var previous_tab = tab_container.current_tab
@@ -62,7 +79,7 @@ func build_index():
 	_new_slots.clear()
 	# La partie a pu être rechargée depuis un survol que le serveur ne connaît pas encore.
 	DataManager.forget_new_discoveries(_seen_pets)
-	for type_name in DataManager.get_discovered_types():
+	for type_name in DataManager.get_discovered_types(_get_index()):
 		_create_tab_for_type(type_name)
 	if previous_tab >= 0 and previous_tab < tab_container.get_tab_count():
 		tab_container.current_tab = previous_tab
@@ -78,13 +95,15 @@ func _on_visibility_changed():
 		build_index()
 	else:
 		_end_visit()
+		_visited_index = {}
+		%TitleLabel.text = OWN_INDEX_TITLE
 
 # 🔹 Note que l'onglet affiché a été vu, et met à jour le nombre d'œufs finis.
 func _on_tab_shown():
 	var type_name = str(tab_container.get_current_tab_control().name)
 	_opened_types[type_name] = true
-	var all_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
-	var eggs_in_type = DataManager.get_finished_eggs([type_name])
+	var all_eggs = DataManager.get_finished_eggs(DataManager.get_all_types(), _get_index())
+	var eggs_in_type = DataManager.get_finished_eggs([type_name], _get_index())
 	%FinishedEggsLabel.text = "Œufs finis : %d / %d   (%s : %d / %d)" % [
 		all_eggs.done, all_eggs.total, type_name, eggs_in_type.done, eggs_in_type.total
 	]
@@ -97,7 +116,7 @@ func _on_new_slot_hovered(type_name: String, pet_name: String):
 	_new_slots[type_name].erase(pet_name)
 	_seen_pets.get_or_add(pet_name, []).append(type_name)
 	DataManager.forget_new_discoveries({pet_name: [type_name]})
-	_update_tab_mark(tab_container.get_node(type_name))
+	tab_container.get_tab_bar().queue_redraw()
 
 # 🔹 Réclame une récompense d'index auprès du backend, puis rafraîchit l'affichage.
 func _on_claim_reward_requested(egg_name: String, type_name: String):
@@ -119,14 +138,33 @@ func _end_visit():
 		Backend.mark_index_seen(_seen_pets)
 		_seen_pets = {}
 
-# 🔹 Affiche un « ! » rouge sur l'onglet d'un type qui contient au moins une nouveauté.
-func _update_tab_mark(tab: Control):
-	var index = tab_container.get_tab_idx_from_control(tab)
-	tab_container.set_tab_icon_max_width(index, NEW_MARK_WIDTH)
-	tab_container.set_tab_icon(index, null if _new_slots.get(str(tab.name), {}).is_empty() else NEW_MARK_TEXTURE)
+# 🔹 Dessine un « ! » rouge dans le coin des onglets qui contiennent au moins une nouveauté. Dessiné par-dessus, il ne change
+# jamais la taille des onglets.
+func _draw_new_marks():
+	var tab_bar = tab_container.get_tab_bar()
+	for i in range(tab_container.get_tab_count()):
+		if has_new_mark(i):
+			var tab_rect = tab_bar.get_tab_rect(i)
+			var corner = Vector2(tab_rect.end.x - NEW_MARK_SIZE, tab_rect.position.y)
+			tab_bar.draw_texture_rect(NEW_MARK_TEXTURE, Rect2(corner, Vector2(NEW_MARK_SIZE, NEW_MARK_SIZE)), false)
+
+# 🔹 Indique si un onglet contient au moins une nouveauté.
+func has_new_mark(tab: int) -> bool:
+	return not _new_slots.get(str(tab_container.get_tab_control(tab).name), {}).is_empty()
 
 
 # --- Méthodes Internes de Construction de l'UI ---
+
+# 🔹 Retourne l'index montré.
+func _get_index() -> Dictionary:
+	return DataManager.get_own_index() if _visited_index.is_empty() else _visited_index
+
+# 🔹 Indique si un pet secret a sa case dans un onglet : seulement si le propriétaire de l'index l'a trouvé, dans n'importe
+# quel type. Chez un autre joueur, un secret que le joueur ne connaît pas ne se montre que dans les types trouvés.
+func _is_secret_shown(pet_name: String, type_name: String) -> bool:
+	if OtherPets.is_hidden(pet_name):
+		return DataManager.is_discovered(pet_name, type_name, _get_index())
+	return _get_index().pets.has(pet_name)
 
 # 🔹 Crée un onglet complet pour un type de pet spécifique (ex: "Golden").
 func _create_tab_for_type(type_name: String):
@@ -140,9 +178,8 @@ func _create_tab_for_type(type_name: String):
 		if content_vbox.get_child_count() > 0:
 			content_vbox.add_child(HSeparator.new())
 		_add_egg_section_to_tab(content_vbox, egg_def, type_name)
-	_update_tab_mark(scroll_container)
 
-# 🔹 Ajoute une section d'œuf (titre, grille de pets, récompense) à un onglet.
+# 🔹 Ajoute une section d'œuf (titre, grille de pets, récompense) à un onglet. Pas de récompense chez un autre joueur.
 func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, type_name: String):
 	var main_hbox = HBoxContainer.new()
 	main_hbox.add_theme_constant_override("separation", 20)
@@ -163,19 +200,23 @@ func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, ty
 	for pet_info_in_egg in egg_def.pets:
 		var pet_name = pet_info_in_egg.name
 		var is_secret = pet_name in egg_def.secret_pets
-		# Un pet secret reste caché tant que le joueur ne l'a trouvé dans aucun type.
-		if is_secret and not DataManager.discovered_pets.has(pet_name):
+		if is_secret and not _is_secret_shown(pet_name, type_name):
 			continue
 		var slot = INDEX_SLOT_SCENE.instantiate()
 		pet_grid.add_child(slot)
-		slot.setup(pet_name, type_info, DataManager.is_discovered(pet_name, type_name))
+		if OtherPets.is_hidden(pet_name):
+			slot.setup_other_player_pet(pet_name, GameConfig.BASE_TYPE)
+		else:
+			slot.setup(pet_name, type_info, DataManager.is_discovered(pet_name, type_name, _get_index()))
 		if is_secret:
 			slot.mark_as_secret()
 			shows_secret = true
-		if DataManager.is_new_discovery(pet_name, type_name):
+		if _visited_index.is_empty() and DataManager.is_new_discovery(pet_name, type_name):
 			slot.set_new_badge(true)
 			slot.mouse_entered.connect(_on_new_slot_hovered.bind(type_name, pet_name))
 			_new_slots.get_or_add(type_name, {})[pet_name] = slot
+	if not _visited_index.is_empty():
+		return
 	var right_vbox = VBoxContainer.new()
 	right_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	main_hbox.add_child(right_vbox)
