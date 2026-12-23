@@ -14,6 +14,7 @@ const TOAST_FADE_DURATION = 0.5
 @onready var gem_shop = %GemShop
 @onready var achievements_menu = %AchievementsMenu
 @onready var leaderboard_menu = %LeaderboardMenu
+@onready var workshop_menu = %WorkshopMenu
 @onready var pause_menu = %PauseMenu
 @onready var hatching_logic: Node = %HatchingLogic
 @onready var hatching_animation_scene: Node3D = %HatchingAnimation
@@ -45,6 +46,8 @@ func _ready():
 	hatching_screen.get_node("%AchievementsButton").pressed.connect(_open_menu.bind(achievements_menu))
 	hatching_screen.get_node("%LeaderboardButton").pressed.connect(_open_menu.bind(leaderboard_menu))
 	hatching_screen.get_node("%LeaderboardButton").visible = not GameConfig.leaderboards.is_empty()
+	hatching_screen.get_node("%WorkshopButton").pressed.connect(_open_menu.bind(workshop_menu))
+	hatching_screen.get_node("%WorkshopButton").visible = not GameConfig.relics.is_empty()
 	leaderboard_menu.index_requested.connect(index_screen.show_player_index)
 	hatching_logic.animation_started.connect(func(): set_game_state("animating"))
 	hatching_logic.animation_finished.connect(func(): set_game_state("hatching"))
@@ -138,11 +141,11 @@ func on_return_to_main_menu():
 	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
-# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index, les succès ou les classements.
+# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index, les succès, les classements ou l'Atelier.
 func _toggle_inventory():
 	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled:
 		return
-	if index_screen.visible or achievements_menu.visible or leaderboard_menu.visible:
+	if index_screen.visible or achievements_menu.visible or leaderboard_menu.visible or workshop_menu.visible:
 		return
 	if inventory_screen.visible:
 		set_game_state("hatching")
@@ -155,9 +158,9 @@ func _open_menu(menu: Control):
 	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
 		menu.show()
 
-# 🔹 Indique si un menu est ouvert par-dessus les œufs (boutique, index, succès, classements, auto-delete).
+# 🔹 Indique si un menu est ouvert par-dessus les œufs (boutique, Atelier, index, succès, classements, auto-delete).
 func _is_menu_open() -> bool:
-	return [gem_shop, index_screen, achievements_menu, leaderboard_menu, hatching_screen.auto_delete_menu].any(func(menu): return menu.visible)
+	return [gem_shop, workshop_menu, index_screen, achievements_menu, leaderboard_menu, hatching_screen.auto_delete_menu].any(func(menu): return menu.visible)
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---

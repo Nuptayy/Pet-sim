@@ -38,8 +38,12 @@ static func format_hours(seconds: float) -> String:
 static func format_reward(gems: int, permanent_luck: float) -> String:
 	var text = "%s Gems" % (str(gems) if gems < 1000000 else format_short(gems))
 	if permanent_luck > 0.0:
-		text += ", +%s%% Luck permanente" % _trim_zeros(100.0 * permanent_luck)
+		text += ", %s Luck permanente" % format_bonus(permanent_luck)
 	return text
+
+# 🔹 Formate un bonus en pourcentage : 0.05 devient « +5% ».
+static func format_bonus(bonus: float) -> String:
+	return "+%s%%" % _trim_zeros(100.0 * bonus)
 
 # 🔹 Formate une chance en pourcentage, ou en "1 in X" pour les très petites valeurs.
 static func format_chance(chance_percent: float) -> String:

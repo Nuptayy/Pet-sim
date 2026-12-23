@@ -24,6 +24,9 @@ func setup(summary: Dictionary):
 	%CoinsLabel.text = "Pièces gagnées : +%s" % NumberFormat.format_compact(summary.coins)
 	%GemsLabel.text = "Gemmes gagnées : +%d" % summary.gems
 	%EggsLabel.text = "Œufs ouverts : %d" % summary.eggs_hatched
+	var dust = summary.get("dust", {})
+	%DustBox.visible = not dust.is_empty()
+	%DustTable.show_gain(dust)
 	if summary.best_pets.is_empty():
 		var pet_section_title = get_node_or_null(PET_SECTION_TITLE_PATH)
 		if pet_section_title:

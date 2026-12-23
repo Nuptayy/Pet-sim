@@ -8,6 +8,7 @@ signal auto_hatch_ended(recap)
 
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
+const Dust = preload("res://Scripts/Dust.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
 const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.55, 1.80, 2.10]
 const SHAKE_SHARE = 0.5
@@ -66,13 +67,13 @@ func _toggle_auto_hatch(egg_name: String):
 
 # 🔹 Enchaîne les éclosions tant que l'auto-hatch est actif, puis rend la main à l'interface, avec un récap si la session a duré.
 func _auto_hatch_loop(egg_name: String):
-	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": ""}
+	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}}
 	set_process(true)
 	while auto_hatch_enabled:
 		if not is_hatching:
 			var result = await _start_hatch_sequence(egg_name, NumberOfEggMax, true)
 			if result.ok:
-				_add_to_auto_session(result.pets)
+				_add_to_auto_session(result)
 			else:
 				auto_hatch_enabled = false
 				_auto_session.stop_reason = Backend.ERROR_MESSAGES.get(result.error, "")
@@ -107,10 +108,11 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 
 # --- Récap de l'Auto-Hatch ---
 
-# 🔹 Compte les œufs d'une ouverture, et range par sorte les pets que l'auto-delete n'a pas supprimés.
-func _add_to_auto_session(pets: Array):
-	_auto_session.eggs += pets.size()
-	for pet in pets:
+# 🔹 Compte les œufs et la poussière d'une ouverture, et range par sorte les pets que l'auto-delete n'a pas supprimés.
+func _add_to_auto_session(result: Dictionary):
+	_auto_session.eggs += result.pets.size()
+	Dust.add(_auto_session.dust, result.get("dust", {}))
+	for pet in result.pets:
 		if pet.to_be_deleted:
 			continue
 		var kind_key = DataManager.get_kind_key(pet.base_name, pet.type.name)
@@ -125,6 +127,7 @@ func _create_auto_hatch_recap() -> Dictionary:
 		"seconds": int(_auto_session.seconds),
 		"eggs": _auto_session.eggs,
 		"stop_reason": _auto_session.stop_reason,
+		"dust": _auto_session.dust,
 		"best_groups": best_groups.slice(0, GameConfig.AUTO_HATCH_RECAP_MAX_KINDS)
 	}
 

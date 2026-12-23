@@ -10,6 +10,7 @@ signal _turn_ended
 const ServerConnection = preload("res://Scripts/ServerConnection.gd")
 const ModelLibrary = preload("res://Scripts/ModelLibrary.gd")
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
+const Dust = preload("res://Scripts/Dust.gd")
 const CONNECTION_OVERLAY_SCENE = preload("res://Scenes/ConnectionOverlay.tscn")
 const BOOT_SCENE_PATH = "res://Scenes/Boot.tscn"
 const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
@@ -24,6 +25,7 @@ const ERROR_MESSAGES = {
 	"inventory_full": "Inventaire plein !",
 	"not_enough_coins": "Pas assez de Coins !",
 	"not_enough_gems": "Pas assez de Gems !",
+	"not_enough_dust": "Pas assez de poussière !",
 	"team_full": "Équipe pleine !",
 	"team_locked": "L'équipe est bloquée pendant une ouverture.",
 	"no_pets": "Aucun pet à équiper.",
@@ -239,18 +241,27 @@ func fuse_pets(base_pet_id: int) -> Dictionary:
 func fuse_all_pets() -> Dictionary:
 	return await _act("/v1/pets/fuse-all", {}, _apply_fusion)
 
-# 🔹 Supprime des pets de l'inventaire, en plusieurs requêtes s'il y en a beaucoup.
+# 🔹 Supprime des pets de l'inventaire, en plusieurs requêtes s'il y en a beaucoup, puis annonce la poussière reçue.
 func delete_pets(pet_ids: Array) -> Dictionary:
 	var result = {"ok": true}
+	var gained_dust = {}
 	for start in range(0, pet_ids.size(), MAX_DELETED_PETS):
 		result = await _act("/v1/pets/delete", {"pet_ids": pet_ids.slice(start, start + MAX_DELETED_PETS)}, _apply_deletion)
 		if not result.ok:
 			break
+		Dust.add(gained_dust, result.get("dust", {}))
+	if not gained_dust.is_empty():
+		DataManager.notify(Dust.format_message(gained_dust))
 	return result
 
 # 🔹 Achète un niveau d'amélioration.
 func buy_upgrade(upgrade_id: String) -> Dictionary:
 	return await _act("/v1/upgrades/buy", {"upgrade_id": upgrade_id}, _apply_upgrade)
+
+# 🔹 Fabrique une relic, ou lui ajoute un niveau, avec la poussière de son œuf.
+func upgrade_relic(relic_id: String) -> Dictionary:
+	return await _act("/v1/relics/upgrade", {"relic_id": relic_id},
+		func(answer): DataManager.set_relic_level(answer.relic_id, int(answer.level)))
 
 # 🔹 Réclame une récompense d'index.
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:

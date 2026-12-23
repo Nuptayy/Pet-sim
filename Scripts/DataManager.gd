@@ -12,6 +12,8 @@ signal upgrades_changed
 signal index_status_changed
 signal pity_changed(egg_name)
 signal achievements_changed
+signal dust_changed
+signal relics_changed
 signal message_emitted(text)
 
 # --- Constantes ---
@@ -48,6 +50,10 @@ var has_achievements: bool = false
 var claimed_tiers: Dictionary = {}
 var ready_tiers: Dictionary = {}
 var title: Dictionary = {}
+
+# Poussières rangées {œuf: {type: quantité}}, et niveaux des relics rangés {relic: niveau}.
+var dust: Dictionary = {}
+var relic_levels: Dictionary = {}
 
 var permanent_luck_boost: float = 1.0
 var luck_percent: int = 100
@@ -102,6 +108,7 @@ func load_state(state: Dictionary, is_new_session: bool):
 	has_achievements = state.has("achievements")
 	claimed_tiers = _to_int_values(state.get("achievements", {}))
 	title = _read_title(state.get("title"))
+	relic_levels = _to_int_values(state.get("relics", {}))
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
 	upgrade_levels = _to_int_values(state.upgrades)
 	recalculate_stats_from_upgrades()
@@ -121,6 +128,7 @@ func load_state(state: Dictionary, is_new_session: bool):
 	upgrades_changed.emit()
 	index_status_changed.emit()
 	achievements_changed.emit()
+	relics_changed.emit()
 
 # 🔹 Convertit en entiers les valeurs d'un dictionnaire reçu du serveur (les nombres d'un JSON sont tous décimaux).
 func _to_int_values(values: Dictionary) -> Dictionary:
@@ -132,7 +140,7 @@ func _to_int_values(values: Dictionary) -> Dictionary:
 
 # --- Monnaies et Statistiques ---
 
-# 🔹 Met à jour les monnaies et les statistiques, et prévient l'interface si le nombre de gems change.
+# 🔹 Met à jour les monnaies et les statistiques, et prévient l'interface si le nombre de gems ou la poussière change.
 func set_progress(progress: Dictionary):
 	coins = progress.coins
 	time_played = int(progress.time_played)
@@ -144,6 +152,10 @@ func set_progress(progress: Dictionary):
 	if int(progress.gems) != gems:
 		gems = int(progress.gems)
 		gems_updated.emit(gems)
+	var new_dust = progress.get("dust", {})
+	if new_dust != dust:
+		dust = new_dust
+		dust_changed.emit()
 
 # 🔹 Retient le pet le plus rare jamais obtenu (null si le joueur n'en a encore aucun).
 func set_rarest_pet(rarest_pet):
@@ -447,6 +459,30 @@ func _read_title(new_title) -> Dictionary:
 	return {} if new_title == null else {"achievement_id": new_title.achievement_id, "tier": int(new_title.tier)}
 
 
+# --- Poussières et Relics ---
+
+# 🔹 Retourne combien le joueur a de poussière d'un œuf, dans un type.
+func get_dust(egg_name: String, type_name: String) -> float:
+	return dust.get(egg_name, {}).get(type_name, 0.0)
+
+# 🔹 Retourne le niveau d'une relic (0 : pas encore fabriquée).
+func get_relic_level(relic_id: String) -> int:
+	return relic_levels.get(relic_id, 0)
+
+# 🔹 Modifie le niveau d'une relic, puis prévient l'interface.
+func set_relic_level(relic_id: String, new_level: int):
+	relic_levels[relic_id] = new_level
+	relics_changed.emit()
+
+# 🔹 Multiplicateur donné par les relics qui ont ce bonus (coins, gems, types ou dust).
+func get_relic_boost(bonus: String) -> float:
+	var boost = 1.0
+	for relic_id in GameConfig.relics:
+		if GameConfig.relics[relic_id].bonus == bonus:
+			boost += GameConfig.get_relic_bonus(relic_id, get_relic_level(relic_id))
+	return boost
+
+
 # --- Améliorations ---
 
 # 🔹 Retourne le niveau actuel d'une amélioration.
@@ -506,13 +542,13 @@ func get_critical_chance() -> float:
 func get_coin_multiplier() -> float:
 	return 1.0 + _get_upgrade_bonus("coin_multiplier")
 
-# 🔹 Coins gagnés par seconde (CoinBoost des pets équipés × multiplicateur).
+# 🔹 Coins gagnés par seconde (CoinBoost des pets équipés × multiplicateur × relics).
 func get_coins_per_second() -> float:
-	return (1.0 + _sum_equipped_stat("CoinBoost", 1.0)) * get_coin_multiplier()
+	return (1.0 + _sum_equipped_stat("CoinBoost", 1.0)) * get_coin_multiplier() * get_relic_boost("coins")
 
-# 🔹 Gems gagnées par seconde (somme des GemBoost des pets équipés).
+# 🔹 Gems gagnées par seconde (somme des GemBoost des pets équipés × relics).
 func get_gems_per_second() -> float:
-	return _sum_equipped_stat("GemBoost", 0.0)
+	return _sum_equipped_stat("GemBoost", 0.0) * get_relic_boost("gems")
 
 # 🔹 Taille maximale de l'inventaire (base + amélioration inventory_slots).
 func get_max_inventory_size() -> int:

@@ -24,6 +24,13 @@ const TYPE_SHADERS = {
 	"Glitch": "res://Shaders/glitch_effect.gdshader",
 	"Virus": "res://Shaders/virus_effect.gdshader"
 }
+# Couleur de chaque type dans les textes et les cadres. Un type inconnu du jeu est en blanc.
+const TYPE_COLORS = {
+	"Golden": Color("ffcc33"),
+	"Rainbow": Color("ff8ad8"),
+	"Glitch": Color("5dff6e"),
+	"Virus": Color("4fd8ff")
+}
 
 # --- Définitions Reçues du Serveur ---
 var version: int = 0
@@ -34,6 +41,7 @@ var pet_definitions: Dictionary = {}
 var egg_definitions: Array[Dictionary] = []
 var gem_upgrades: Dictionary = {}
 var achievements: Dictionary = {}
+var relics: Dictionary = {}
 var leaderboards: Dictionary = {}
 var models: Dictionary = {}
 
@@ -43,6 +51,7 @@ var base_inventory_size: int = 0
 var base_team_size: int = 0
 var base_team_presets: int = 0
 var base_hatch_max: int = 0
+var dust_per_egg: int = 0
 var hatch_cycle_seconds: float = 1.0
 var min_offline_seconds: int = 0
 
@@ -63,6 +72,7 @@ func apply(config: Dictionary) -> bool:
 	_read_eggs(config.eggs)
 	_read_upgrades(config.upgrades)
 	_read_achievements(config.get("achievements", {}))
+	_read_relics(config.get("relics", {}))
 	# Rangés {statistique: {name, description}}, dans l'ordre d'affichage (aucun avec un serveur plus ancien).
 	leaderboards = config.get("leaderboards", {})
 	return true
@@ -89,17 +99,19 @@ func _read_constants(constants: Dictionary):
 	base_team_size = int(constants.base_team_size)
 	base_team_presets = int(constants.get("base_team_presets", 0))
 	base_hatch_max = int(constants.base_hatch_max)
+	dust_per_egg = int(constants.get("dust_per_egg", 0))
 	hatch_cycle_seconds = float(constants.hatch_cycle_seconds)
 	min_offline_seconds = int(constants.min_offline_seconds)
 
-# 🔹 Lit les raretés (couleur, ordre et seuil de chance).
+# 🔹 Lit les raretés (couleur, ordre, seuil de chance, et poussière d'un pet supprimé).
 func _read_rarities(entries: Array):
 	rarities = {}
 	for entry in entries:
 		rarities[entry.name] = {
 			"color": Color.from_string(entry.color, Color.WHITE),
 			"order": int(entry.order),
-			"chance_below": INF if entry.chance_below == null else float(entry.chance_below)
+			"chance_below": INF if entry.chance_below == null else float(entry.chance_below),
+			"dust": int(entry.get("dust", 0))
 		}
 
 # 🔹 Lit les types de pets et leur associe l'effet visuel du jeu.
@@ -132,6 +144,7 @@ func _read_eggs(entries: Array):
 			"cost": int(entry.cost),
 			"model": _read_model_id(entry.model),
 			"available": entry.get("available", true),
+			"dust": entry.get("dust", ""),
 			"pets": entry.pets,
 			"secret_pets": entry.secret_pets,
 			"rewards": entry.rewards
@@ -163,6 +176,15 @@ func _read_achievements(entries: Dictionary):
 				"title": tier.title
 			})
 		}
+
+# 🔹 Lit les relics, fabriquées avec la poussière des œufs (aucune avec un serveur plus ancien).
+func _read_relics(entries: Dictionary):
+	relics = {}
+	for relic_id in entries:
+		var relic = entries[relic_id].duplicate()
+		relic.base_cost = int(relic.base_cost)
+		relic.levels_per_type = int(relic.levels_per_type)
+		relics[relic_id] = relic
 
 # 🔹 Retourne l'identifiant d'un modèle 3D, ou une chaîne vide pour le modèle de remplacement.
 func _read_model_id(model_id) -> String:
@@ -200,9 +222,18 @@ func get_type_by_order(type_order: int) -> Dictionary:
 			return type_info
 	return {}
 
+# 🔹 Retourne la couleur d'un type de pet.
+func get_type_color(type_name: String) -> Color:
+	return TYPE_COLORS.get(type_name, Color.WHITE)
+
 # 🔹 Retourne le nom affiché d'un pet, avec son type entre parenthèses s'il est spécial : « Fox », « Fox (Golden) ».
 func get_pet_label(pet_name: String, type_name: String) -> String:
 	return pet_name if type_name == BASE_TYPE else "%s (%s)" % [pet_name, type_name]
+
+# 🔹 Retourne le nom d'une poussière, une par œuf et par type : « Basic Dust », « Golden Basic Dust ».
+func get_dust_name(egg_name: String, type_name: String) -> String:
+	var dust_name = get_egg_definition(egg_name).get("dust", "")
+	return dust_name if type_name == BASE_TYPE else "%s %s" % [type_name, dust_name]
 
 # 🔹 Indique si une espèce est un pet secret d'un œuf : elle reste cachée tant que le joueur ne l'a pas trouvée.
 func is_secret_pet(pet_name: String) -> bool:
@@ -241,6 +272,13 @@ func get_rarity_order(pet_name: String) -> int:
 
 
 # --- Calculs sur les Définitions ---
+
+# 🔹 Retourne le nom de l'œuf d'origine d'un pet, ou une chaîne vide s'il n'est plus dans aucun œuf.
+func get_pet_egg_name(pet_name: String) -> String:
+	for egg_def in egg_definitions:
+		if egg_def.pets.any(func(pet_in_egg): return pet_in_egg.name == pet_name):
+			return egg_def.name
+	return ""
 
 # 🔹 Retourne la chance de base d'un pet dans son œuf d'origine, en pourcentage.
 func get_pet_base_chance(pet_name: String) -> float:
@@ -284,3 +322,34 @@ func get_upgrade_cost(upgrade_id: String, current_level: int) -> int:
 func is_upgrade_maxed(upgrade_id: String, current_level: int) -> bool:
 	var max_level = gem_upgrades[upgrade_id].max_level
 	return max_level != -1 and current_level >= max_level
+
+
+# --- Relics ---
+#
+# level : niveaux déjà achetés, tous types compris (0 : pas encore fabriquée). Une relic passe au type suivant tous les
+# levels_per_type niveaux. Mêmes calculs que la classe Relic du serveur.
+
+# 🔹 Retourne le niveau maximum d'une relic.
+func get_relic_max_level(relic_id: String) -> int:
+	return relics[relic_id].levels_per_type * relics[relic_id].increase_per_level.size()
+
+# 🔹 Retourne le type d'une relic. Tant qu'elle n'est pas fabriquée, c'est le type de base.
+func get_relic_type(relic_id: String, level: int) -> String:
+	return get_relic_dust_type(relic_id, clampi(level, 1, get_relic_max_level(relic_id)) - 1)
+
+# 🔹 Retourne le type de la poussière qui paie le niveau suivant d'une relic.
+func get_relic_dust_type(relic_id: String, level: int) -> String:
+	return pet_types[level / relics[relic_id].levels_per_type].name
+
+# 🔹 Retourne le prix du niveau suivant d'une relic, en poussière de son œuf.
+func get_relic_cost(relic_id: String, level: int) -> int:
+	var relic = relics[relic_id]
+	return int(relic.base_cost * pow(relic.cost_increase_factor, level % relic.levels_per_type))
+
+# 🔹 Retourne le bonus donné par tous les niveaux d'une relic (0.05 pour +5 %).
+func get_relic_bonus(relic_id: String, level: int) -> float:
+	var relic = relics[relic_id]
+	var total_bonus = 0.0
+	for i in range(relic.increase_per_level.size()):
+		total_bonus += relic.increase_per_level[pet_types[i].name] * clampi(level - i * relic.levels_per_type, 0, relic.levels_per_type)
+	return total_bonus

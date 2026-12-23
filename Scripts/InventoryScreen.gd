@@ -7,6 +7,7 @@ signal close_requested
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Dust = preload("res://Scripts/Dust.gd")
 const PET_SLOT_SCENE = preload("res://Scenes/PetSlot.tscn")
 const TEAM_SLOT_SCENE = preload("res://Scenes/TeamSlot.tscn")
 const TEAM_SLOT_SIZE = Vector2(138, 138)
@@ -264,14 +265,14 @@ func _on_delete_pressed():
 	if pet_group.is_empty():
 		return
 	var question = "Supprimer 1x %s ?" % _get_label(pet_group.data)
-	_ask_delete_confirmation(question, _delete_one.bind(_selected_group_key))
+	_ask_delete_confirmation(question, {_selected_group_key: 1}, _delete_one.bind(_selected_group_key))
 
 # 🔹 Supprime la sélection du mode Mass Delete, après confirmation si l'option est active.
 func _on_mass_delete_confirm_pressed():
 	var pet_count = _get_mass_selection_total()
 	if pet_count == 0:
 		return
-	_ask_delete_confirmation("Supprimer %d pet(s) ?" % pet_count, _delete_mass_selection)
+	_ask_delete_confirmation("Supprimer %d pet(s) ?" % pet_count, _mass_selection, _delete_mass_selection)
 
 # 🔹 Applique la quantité choisie au slider au groupe actif.
 func _on_quantity_slider_changed(new_value: float):
@@ -499,19 +500,27 @@ func _delete_mass_selection():
 
 # --- UI Interne ---
 
-# 🔹 Demande une confirmation avant une suppression, sauf si l'option est désactivée.
-func _ask_delete_confirmation(question: String, on_confirmed: Callable):
+# 🔹 Demande une confirmation avant une suppression (quantities : {clé de groupe: nombre de pets}), sauf si l'option est désactivée.
+func _ask_delete_confirmation(question: String, quantities: Dictionary, on_confirmed: Callable):
 	if not SaveManager.load_setting("gameplay/confirm_delete", true):
 		on_confirmed.call()
 		return
 	var dialog = ConfirmationDialog.new()
 	dialog.title = "Supprimer"
-	dialog.dialog_text = question
+	dialog.dialog_text = question + _get_dust_text(quantities)
 	add_child(dialog)
 	dialog.confirmed.connect(on_confirmed)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered()
+
+# 🔹 Annonce la poussière que donnerait une suppression (rien avec un serveur plus ancien).
+func _get_dust_text(quantities: Dictionary) -> String:
+	var gained_dust = {}
+	for group_key in quantities:
+		var pet_data = _get_group_from_key(group_key).data
+		Dust.add(gained_dust, Dust.get_deletion_gain(pet_data.base_name, pet_data.type.name, quantities[group_key]))
+	return "" if gained_dust.is_empty() else "\nTu recevras :\n%s" % Dust.format(gained_dust)
 
 # 🔹 Reconstruit la barre d'équipe avec un slot par place disponible.
 func _redraw_team_bar():

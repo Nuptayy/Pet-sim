@@ -82,6 +82,13 @@ size_flags_horizontal = 0
 size_flags_vertical = 8
 text = "Shop"
 
+[node name="WorkshopButton" type="Button" parent="VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+text = "Atelier"
+
 [node name="IndexButton" type="Button" parent="VBoxContainer" unique_id=1718095168]
 unique_name_in_owner = true
 layout_mode = 2
