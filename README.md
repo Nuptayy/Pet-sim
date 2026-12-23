@@ -8,6 +8,16 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 
 **The game is online only**: you need an account, and the server rolls the pets and keeps your progress. This repo is the game client, the server code lives in its own private repo. Updates are mandatory: the server refuses older versions of the game, even in the middle of a session.
 
+## Playing
+
+Windows (64-bit) only for now, and there's nothing to install:
+
+1. Download the zip from the [latest release](https://github.com/Nuptayy/Pet-sim/releases/latest).
+2. Extract it and run `egg openning simulator.exe`.
+3. Create an account and open your first egg.
+
+Windows may show a "Windows protected your PC" warning because the game isn't signed: click *More info*, then *Run anyway*.
+
 ## What's in the game right now
 
 - **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
@@ -43,19 +53,6 @@ Only Cat, Rabbit and Bee have a real 3D model so far. Every other pet uses the e
 | `Esc` | Menu (the game keeps running behind it) |
 
 No touch controls yet, so it's keyboard only for the moment.
-
-## Running it
-
-1. Install [Godot 4.6](https://godotengine.org/download) (standard version, no .NET needed).
-2. Clone the repo and open `project.godot` in the editor.
-3. Tell the game which server to use: create a `server_address.json` file next to `project.godot` (it's git-ignored, and exported with the game):
-   ```json
-   {"address": "https://your-server.example"}
-   ```
-   Without it, the game looks for a server on your own PC (`http://127.0.0.1:8080`). You can also start the game with `--server=<address>`. Only `https://` is accepted, except for a server on the same PC.
-4. Press F5.
-
-Builds are not stored in the repo anymore. When there's something worth sharing I'll put it in the GitHub Releases.
 
 ## Known issues
 
