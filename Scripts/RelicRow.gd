@@ -52,19 +52,19 @@ func refresh(is_waiting: bool):
 		%UpgradeButton.text = "MAX"
 		%UpgradeButton.disabled = true
 		return
-	_show_next_level(relic, level, is_waiting)
+	_show_next_level(level, is_waiting)
 
 
 # --- Méthodes Internes ---
 
-# 🔹 Affiche le bonus et le prix du niveau suivant, et ce que le joueur a de cette poussière.
-func _show_next_level(relic: Dictionary, level: int, is_waiting: bool):
+# 🔹 Affiche le bonus et le prix du niveau suivant, et ce que le joueur a de cette poussière. Son type reste caché tant qu'il ne l'a pas découvert.
+func _show_next_level(level: int, is_waiting: bool):
 	var dust_type = GameConfig.get_relic_dust_type(_relic_id, level)
 	var cost = GameConfig.get_relic_cost(_relic_id, level)
-	var owned = DataManager.get_dust(relic.egg, dust_type)
+	var owned = DataManager.get_dust(dust_type)
 	%NextBonusLabel.text = "Niveau suivant : %s" % NumberFormat.format_bonus(GameConfig.get_relic_bonus(_relic_id, level + 1))
-	%CostLabel.text = "%s %s" % [NumberFormat.format_exact(cost), GameConfig.get_dust_name(relic.egg, dust_type)]
-	%CostLabel.add_theme_color_override("font_color", GameConfig.get_type_color(dust_type))
+	%CostLabel.text = "%s %s Dust" % [NumberFormat.format_exact(cost), DataManager.get_type_label(dust_type)]
+	%CostLabel.add_theme_color_override("font_color", DataManager.get_type_label_color(dust_type))
 	%OwnedLabel.text = "Tu en as %s" % NumberFormat.format_exact(owned)
 	%OwnedLabel.add_theme_color_override("font_color", TOO_EXPENSIVE_COLOR if owned < cost else Color.WHITE)
 	if level == 0:

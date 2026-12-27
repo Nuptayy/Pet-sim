@@ -2,7 +2,11 @@
 extends RefCounted
 
 # --- Constantes ---
-const SUFFIXES = [[1e18, "Qt"], [1e15, "Qd"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]]
+# Du plus grand au plus petit. Les Coins de la fin de partie dépassent 1e30.
+const SUFFIXES = [
+	[1e45, "Qad"], [1e42, "Td"], [1e39, "Dd"], [1e36, "Ud"], [1e33, "Dc"], [1e30, "No"], [1e27, "Oc"], [1e24, "Sp"],
+	[1e21, "Sx"], [1e18, "Qt"], [1e15, "Qd"], [1e12, "T"], [1e9, "B"], [1e6, "M"], [1e3, "K"]
+]
 
 
 # --- Formatage ---
@@ -29,6 +33,16 @@ static func format_exact(value: float) -> String:
 	for i in range(text.length() - 3, 0, -3):
 		text = text.insert(i, " ")
 	return text
+
+# 🔹 Formate un petit gain avec assez de décimales pour le lire (0.0005, 2.4), ou en court à partir de 1000 (1.25K).
+static func format_gain(value: float) -> String:
+	if value >= 1000.0:
+		return format_short(value)
+	return String.num(value, 2 if value >= 1.0 else 4).trim_suffix(".0")
+
+# 🔹 Formate un multiplicateur : « x1.05 », « x1.25K ».
+static func format_multiplier(value: float) -> String:
+	return "x%s" % (format_short(value) if value >= 1000.0 else "%.2f" % value)
 
 # 🔹 Formate une durée en heures, arrondie vers le bas au dixième (0.4 h, 10 h).
 static func format_hours(seconds: float) -> String:

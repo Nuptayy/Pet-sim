@@ -5,6 +5,13 @@
 [sub_resource type="FontVariation" id="FontVariation_4tcc3"]
 variation_embolden = 1.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.17, 0.17, 0.17, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [node name="StatsPage" type="PanelContainer"]
 anchors_preset = 8
 anchor_left = 0.5
@@ -17,6 +24,7 @@ offset_right = 151.5
 offset_bottom = 187.0
 grow_horizontal = 2
 grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 script = ExtResource("1_4tcc3")
 
 [node name="MarginContainer" type="MarginContainer" parent="."]
@@ -73,12 +81,21 @@ text = "0"
 
 [node name="Label5" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Chance actuelle :"
+text = "Luck actuelle :"
 
 [node name="CurrentLuckLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "x1.0"
+
+[node name="SecretLuckTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Luck des secrets :"
+
+[node name="SecretLuckLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
 
 [node name="Label7" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
@@ -136,9 +153,27 @@ text = "0"
 
 [node name="Label16" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Chance de Gem par sec :"
+text = "Gems par seconde :"
 
 [node name="GemsPerSecondLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="PrestigesTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Prestiges :"
+
+[node name="PrestigesLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="RebirthsTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Rebirths :"
+
+[node name="RebirthsLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"

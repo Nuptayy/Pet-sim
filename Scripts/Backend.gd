@@ -33,6 +33,10 @@ const ERROR_MESSAGES = {
 	"nothing_to_fuse": "Rien à fusionner.",
 	"pet_locked": "Ce pet est verrouillé.",
 	"egg_unavailable": "Cet œuf n'est plus en vente.",
+	"egg_locked": "Cet œuf s'ouvre avec un rebirth.",
+	"needs_normal_pet": "Garde une place pour un pet normal : tes secrets en ont besoin.",
+	"not_enough_points": "Pas assez de points de prestige !",
+	"nothing_to_gain": "Pas encore de point à gagner.",
 	"server_error": "Erreur du serveur, réessaie plus tard."
 }
 
@@ -251,17 +255,35 @@ func delete_pets(pet_ids: Array) -> Dictionary:
 			break
 		Dust.add(gained_dust, result.get("dust", {}))
 	if not gained_dust.is_empty():
-		DataManager.notify(Dust.format_message(gained_dust))
+		DataManager.notify("+ %s" % Dust.format(gained_dust))
 	return result
 
-# 🔹 Achète un niveau d'amélioration.
+# 🔹 Achète un niveau d'une amélioration du Gem Tree.
 func buy_upgrade(upgrade_id: String) -> Dictionary:
 	return await _act("/v1/upgrades/buy", {"upgrade_id": upgrade_id}, _apply_upgrade)
 
-# 🔹 Fabrique une relic, ou lui ajoute un niveau, avec la poussière de son œuf.
+# 🔹 Fabrique une relic, ou lui ajoute un niveau, avec de la poussière.
 func upgrade_relic(relic_id: String) -> Dictionary:
 	return await _act("/v1/relics/upgrade", {"relic_id": relic_id},
 		func(answer): DataManager.set_relic_level(answer.relic_id, int(answer.level)))
+
+# 🔹 Échange les Coins et les pets normaux contre des points de prestige.
+func prestige() -> Dictionary:
+	return await _act("/v1/prestige", {}, Callable())
+
+# 🔹 Achète un node de l'arbre de prestige (étage, rang ; rang 0 : le mur de l'étage).
+func buy_prestige_node(place: Vector2i) -> Dictionary:
+	return await _act("/v1/prestige/node", {"floor": place.x, "rank": place.y},
+		func(_answer): DataManager.add_prestige_node(place))
+
+# 🔹 Remet aussi l'arbre de prestige à zéro, contre des bonus pour toujours.
+func rebirth() -> Dictionary:
+	return await _act("/v1/rebirth", {}, Callable())
+
+# 🔹 Allume ou éteint un confort donné par un rebirth.
+func set_comfort(comfort_id: String, is_on: bool) -> Dictionary:
+	return await _act("/v1/settings/comfort", {"comfort_id": comfort_id, "enabled": is_on},
+		func(answer): DataManager.set_comforts(answer.comforts))
 
 # 🔹 Réclame une récompense d'index.
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:
@@ -336,7 +358,7 @@ func _browse(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 
 # --- Réponses des Actions ---
 
-# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), et met à jour les jauges.
+# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), met à jour les jauges, puis recopie ce que les conforts ont fait : fusions, équipe et relics.
 func _apply_hatch(answer: Dictionary, egg_name: String):
 	var added = {}
 	for pet in answer.pets:
@@ -346,6 +368,12 @@ func _apply_hatch(answer: Dictionary, egg_name: String):
 	_apply_discoveries(answer)
 	if answer.has("pity"):
 		DataManager.set_egg_pity(egg_name, answer.pity)
+	if answer.has("fusion"):
+		_apply_fusion(answer.fusion)
+	if answer.has("team"):
+		_apply_team(answer)
+	for relic_id in answer.get("relics", {}):
+		DataManager.set_relic_level(relic_id, int(answer.relics[relic_id]))
 
 # 🔹 Remplace l'équipe par celle du serveur.
 func _apply_team(answer: Dictionary):
@@ -372,10 +400,9 @@ func _apply_deletion(answer: Dictionary):
 func _apply_upgrade(answer: Dictionary):
 	DataManager.set_upgrade_level(answer.upgrade_id, int(answer.level))
 
-# 🔹 Note une récompense d'index comme réclamée, et recalcule la chance qu'elle a pu donner.
+# 🔹 Note une récompense d'index comme réclamée.
 func _apply_index_reward(answer: Dictionary):
 	DataManager.set_index_status(answer.egg_name, answer.type_name, "claimed")
-	DataManager.recalculate_stats_from_upgrades()
 
 # 🔹 Note des paliers de succès comme réclamés.
 func _apply_claimed_tiers(answer: Dictionary):
@@ -392,7 +419,7 @@ func _apply_discoveries(answer: Dictionary):
 
 # --- Échanges avec le Serveur ---
 
-# 🔹 Envoie une action, recopie son effet dans DataManager avec apply_answer, et montre un message si elle est refusée.
+# 🔹 Envoie une action, recopie son effet dans DataManager avec apply_answer, et montre un message si elle est refusée. Sans apply_answer, l'action change presque tout (prestige, rebirth) : la partie est rechargée en entier.
 func _act(path: String, body: Dictionary, apply_answer: Callable) -> Dictionary:
 	await _take_turn()
 	if not _is_playing:
@@ -432,13 +459,16 @@ func _settle(answer: Dictionary, revision_step: int, apply_answer: Callable = Ca
 		_leave_game(BOOT_SCENE_PATH)
 		return
 	var is_in_step = int(answer.revision) == _revision + revision_step
+	var changes_everything = revision_step > 0 and not apply_answer.is_valid()
 	_revision = int(answer.revision)
-	if not is_in_step:
+	if not is_in_step or changes_everything:
 		var result = await _load_state()
 		if not result.ok:
 			_leave_game(BOOT_SCENE_PATH)
 		return
 	if answer.ok and apply_answer.is_valid():
+		# Les nouveaux bonus d'abord : les écrans que cette action redessine les lisent.
+		DataManager.bonuses = answer.player.bonuses
 		apply_answer.call(answer)
 	_keep_progress(answer.player)
 
@@ -535,6 +565,7 @@ func _show_estimated_progress():
 	var estimate = _progress.duplicate()
 	estimate.coins += earned_coins
 	estimate.total_coins_earned += earned_coins
+	estimate.cycle_coins += earned_coins
 	estimate.gems += earned_gems
 	estimate.total_gems_earned += earned_gems
 	estimate.time_played += elapsed

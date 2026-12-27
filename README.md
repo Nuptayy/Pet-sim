@@ -22,13 +22,16 @@ Windows may show a "Windows protected your PC" warning the first time because th
 
 ## What's in the game right now
 
-- **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
+- **Eggs** : 15 of them, 8 open from the start and one more with each rebirth. Open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
 - **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Cosmic). Rarer types have a shader effect and better stats.
 - **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
 - **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
-- **Dust and relics** : every egg you open and every pet you delete gives dust. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic.
-- **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
+- **Secret pets** : absurdly rare, never lost, and as strong as a multiple of the best normal pet in your team, so they never get old.
+- **Dust and relics** : every egg you open and every pet you delete gives dust, one kind per pet type. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic.
+- **Gem Tree** : 14 linked permanent upgrades paid with gems (team slots, hatch amount, hatch speed, luck, secret luck, coins, gems, dust, inventory size, offline rewards...). Each one opens the next.
+- **Prestige** : trade your coins and normal pets for prestige points, and spend them in a tree that keeps growing: 10 nodes per floor, then a wall.
+- **Rebirth** : the wall at the very top. It resets the prestige tree too, for coin and secret luck multipliers you keep forever, a new egg, one more floor, and automation (best team, fusions, relics, then prestiges).
 - **Achievements** : tiers and one-off feats that give gems, a title to show off, and permanent luck for the hardest ones.
 - **Leaderboards** : eggs opened (all time and this week), rarest pet, coins, gems, playtime and more. Your username is always listed.
 - **Player profiles** : open someone's profile from a leaderboard, the list of online players or a search, and browse their index. Private mode closes your own profile and index to others.
@@ -42,10 +45,18 @@ Windows may show a "Windows protected your PC" warning the first time because th
 
 | Egg | Cost | Pets (common → secret) |
 | --- | --- | --- |
-| Basic Egg | 10 coins | Cat, Rabbit, Bee, Fox, Phoenix, Dragon, + 1 secret |
-| Mystic Egg | 2,500 coins | Owl, Wolf, Golem, Unicorn, Griffin, Hydra, + 1 secret |
+| Basic Egg | 10 coins | Cat, Rabbit, Bee, Fox, Phoenix, Dragon, + 2 secrets |
+| Farm Egg | 100 coins | Chicken, Duck, Pig, Sheep, Cow, Horse, + 1 secret |
+| Forest Egg | 1K coins | Squirrel, Hedgehog, Raccoon, Deer, Boar, Bear, + 1 secret |
+| Jungle Egg | 10K coins | Frog, Parrot, Monkey, Boa, Tiger, Gorilla, + 1 secret |
+| Ocean Egg | 100K coins | Crab, Clownfish, Turtle, Octopus, Dolphin, Shark, + 1 secret |
+| Mystic Egg | 1M coins | Owl, Wolf, Golem, Unicorn, Griffin, Hydra, + 1 secret |
+| Ice Egg | 10M coins | Penguin, Seal, Snow Fox, Walrus, Polar Bear, Mammoth, + 1 secret |
+| Dinosaur Egg | 100M coins | Dodo, Triceratops, Stegosaurus, Pterodactyl, Raptor, T-Rex, + 1 secret |
 
-Every pet of the Basic Egg has its own 3D model. The ones from the Mystic Egg still use the egg model as a placeholder. Eggs, pets, chances and prices all come from the server when the game starts, so new content (3D models included) shows up without downloading the game again.
+The 7 others open one rebirth at a time, I'm not spoiling them here.
+
+Every pet of the Basic Egg has its own 3D model. Most of the others still use the egg model as a placeholder. Eggs, pets, chances and prices all come from the server when the game starts, so new content (3D models included) shows up without downloading the game again.
 
 ## Controls (PC)
 
@@ -76,7 +87,7 @@ Roughly in this order:
 2. ~~**Code cleanup** so the game logic is separated from the UI (needed for the server part).~~ Done, every player action goes through a `Backend` layer.
 3. **Responsive UI + mobile** : landscape and portrait, touch controls, Android build. *(on hold for now)*
 4. ~~**Authoritative server** : pet rolls and saves handled by a server (Python / FastAPI + SQLite) so nothing can be cheated or lost client-side.~~ Done, the old local saves are not used anymore.
-5. **Actual content** : real pets, more eggs, balancing. *(in progress: second egg and named pets are in, 3D models still missing)*
+5. **Actual content** : real pets, more eggs, balancing. *(in progress: 15 eggs, prestige and rebirth are in, most 3D models still missing)*
 
 ## Project layout
 

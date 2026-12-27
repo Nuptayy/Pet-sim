@@ -70,7 +70,8 @@ func show_player_index(pseudo: String, index: Dictionary):
 	%TitleLabel.text = "Index de %s" % pseudo
 	show()
 
-# 🔹 Construit ou reconstruit l'affichage complet de l'index, en gardant l'onglet ouvert.
+# 🔹 Construit ou reconstruit les onglets de l'index, en gardant celui qui est ouvert. Chacun se remplit quand il est montré :
+# avec des centaines de pets, tout remplir d'un coup se sentirait.
 func build_index():
 	var previous_tab = tab_container.current_tab
 	tab_container.set_block_signals(true)
@@ -80,7 +81,9 @@ func build_index():
 	# La partie a pu être rechargée depuis un survol que le serveur ne connaît pas encore.
 	DataManager.forget_new_discoveries(_seen_pets)
 	for type_name in DataManager.get_discovered_types(_get_index()):
-		_create_tab_for_type(type_name)
+		var scroll_container = ScrollContainer.new()
+		scroll_container.name = type_name
+		tab_container.add_child(scroll_container)
 	if previous_tab >= 0 and previous_tab < tab_container.get_tab_count():
 		tab_container.current_tab = previous_tab
 	tab_container.set_block_signals(false)
@@ -98,9 +101,12 @@ func _on_visibility_changed():
 		_visited_index = {}
 		%TitleLabel.text = OWN_INDEX_TITLE
 
-# 🔹 Note que l'onglet affiché a été vu, et met à jour le nombre d'œufs finis.
+# 🔹 Remplit l'onglet affiché si c'est la première fois, note qu'il a été vu, et met à jour le nombre d'œufs finis.
 func _on_tab_shown():
-	var type_name = str(tab_container.get_current_tab_control().name)
+	var tab = tab_container.get_current_tab_control()
+	var type_name = str(tab.name)
+	if tab.get_child_count() == 0:
+		_fill_tab(tab, type_name)
 	_opened_types[type_name] = true
 	var all_eggs = DataManager.get_finished_eggs(DataManager.get_all_types(), _get_index())
 	var eggs_in_type = DataManager.get_finished_eggs([type_name], _get_index())
@@ -148,9 +154,10 @@ func _draw_new_marks():
 			var corner = Vector2(tab_rect.end.x - NEW_MARK_SIZE, tab_rect.position.y)
 			tab_bar.draw_texture_rect(NEW_MARK_TEXTURE, Rect2(corner, Vector2(NEW_MARK_SIZE, NEW_MARK_SIZE)), false)
 
-# 🔹 Indique si un onglet contient au moins une nouveauté.
+# 🔹 Indique si un onglet contient au moins une nouveauté, même s'il n'est pas encore rempli.
 func has_new_mark(tab: int) -> bool:
-	return not _new_slots.get(str(tab_container.get_tab_control(tab).name), {}).is_empty()
+	var type_name = str(tab_container.get_tab_control(tab).name)
+	return _visited_index.is_empty() and DataManager.new_discoveries.values().any(func(types): return types.has(type_name))
 
 
 # --- Méthodes Internes de Construction de l'UI ---
@@ -166,11 +173,8 @@ func _is_secret_shown(pet_name: String, type_name: String) -> bool:
 		return DataManager.is_discovered(pet_name, type_name, _get_index())
 	return _get_index().pets.has(pet_name)
 
-# 🔹 Crée un onglet complet pour un type de pet spécifique (ex: "Golden").
-func _create_tab_for_type(type_name: String):
-	var scroll_container = ScrollContainer.new()
-	scroll_container.name = type_name
-	tab_container.add_child(scroll_container)
+# 🔹 Remplit l'onglet d'un type de pet (ex: "Golden").
+func _fill_tab(scroll_container: ScrollContainer, type_name: String):
 	var content_vbox = VBoxContainer.new()
 	content_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll_container.add_child(content_vbox)

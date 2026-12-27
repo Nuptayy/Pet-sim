@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://da75wf6l4na7i" path="res://Scripts/HatchingScreen.gd" id="1_q8fgx"]
 [ext_resource type="PackedScene" uid="uid://v7suj6cuyf2s" path="res://Scenes/AutoDeleteMenu.tscn" id="2_r5ssx"]
 [ext_resource type="Texture2D" path="res://Assets/UI/new_mark.svg" id="3_mark"]
+[ext_resource type="PackedScene" path="res://Scenes/PrestigeButton.tscn" id="4_prestige"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_dg7qe"]
 corner_radius_top_left = 12
@@ -55,11 +56,12 @@ theme_override_constants/margin_top = 10
 theme_override_constants/margin_right = 10
 theme_override_constants/margin_bottom = 10
 
-[node name="ScrollContainer" type="ScrollContainer" parent="CenterContainer/ContentPanel/MarginContainer" unique_id=2035802599]
-custom_minimum_size = Vector2(0, 400)
+[node name="EggScroll" type="ScrollContainer" parent="CenterContainer/ContentPanel/MarginContainer" unique_id=2035802599]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 640)
 layout_mode = 2
 
-[node name="EggList" type="VBoxContainer" parent="CenterContainer/ContentPanel/MarginContainer/ScrollContainer" unique_id=1314700314]
+[node name="EggList" type="VBoxContainer" parent="CenterContainer/ContentPanel/MarginContainer/EggScroll" unique_id=1314700314]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
@@ -75,12 +77,35 @@ layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 8
 
-[node name="GemShopButton" type="Button" parent="VBoxContainer" unique_id=1464842326]
+[node name="InventoryButton" type="Button" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 8
-text = "Shop"
+text = "(F) Inventaire"
+
+[node name="GemTreeButton" type="Button" parent="VBoxContainer" unique_id=1464842326]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 0
+size_flags_vertical = 8
+text = "Gem Tree"
+
+[node name="GemTreeBadge" type="TextureRect" parent="VBoxContainer/GemTreeButton"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -10.0
+offset_top = -8.0
+offset_right = 10.0
+offset_bottom = 12.0
+grow_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("3_mark")
+expand_mode = 1
 
 [node name="WorkshopButton" type="Button" parent="VBoxContainer"]
 unique_name_in_owner = true
@@ -141,3 +166,9 @@ layout_mode = 2
 size_flags_horizontal = 0
 size_flags_vertical = 8
 text = "Classements"
+
+[node name="PrestigeButton" parent="." instance=ExtResource("4_prestige")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 8
+size_flags_vertical = 8

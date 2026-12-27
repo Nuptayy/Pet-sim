@@ -7,6 +7,7 @@ signal claim_requested(achievement_id)
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const FINISHED_COLOR = Color(1.0, 1.0, 1.0, 0.55)
+const HIDDEN_TITLE = "???"
 
 # --- État ---
 var _achievement_id: String
@@ -38,7 +39,7 @@ func refresh(is_waiting: bool):
 	%TierLabel.text = "Paliers : %d / %d" % [claimed, tiers.size()]
 	_show_goal(shown_tiers.back().goal, is_ready or is_finished)
 	%RewardLabel.text = _get_reward_text(shown_tiers)
-	%TitleLabel.text = "Titre : %s" % shown_tiers[0].title if shown_tiers.size() == 1 else "%d titres" % shown_tiers.size()
+	%TitleLabel.text = "Titre : %s" % (HIDDEN_TITLE if _is_type_hidden() else shown_tiers[0].title) if shown_tiers.size() == 1 else "%d titres" % shown_tiers.size()
 	%ClaimButton.text = "Réclamé" if is_finished else "Réclamer"
 	%ClaimButton.disabled = is_waiting or not is_ready
 	modulate = FINISHED_COLOR if is_finished else Color.WHITE
@@ -52,8 +53,15 @@ func _show_goal(goal: int, is_reached: bool):
 	var goal_text = _format_value(goal)
 	var value = goal if is_reached else minf(DataManager.get_achievement_value(_achievement_id), goal)
 	%DescriptionLabel.text = achievement.description.replace(GameConfig.GOAL_MARK, goal_text)
+	if _is_type_hidden():
+		%DescriptionLabel.text = %DescriptionLabel.text.replace(achievement.type_name, DataManager.HIDDEN_TYPE_NAME)
 	%ProgressBar.value = value / float(goal)
 	%ProgressLabel.text = "%s / %s" % [_format_value(value), goal_text]
+
+# 🔹 Indique si ce succès parle d'un type que le joueur n'a pas encore découvert : son nom et son titre restent cachés.
+func _is_type_hidden() -> bool:
+	var type_name = GameConfig.achievements[_achievement_id].type_name
+	return not type_name.is_empty() and DataManager.get_type_label(type_name) == DataManager.HIDDEN_TYPE_NAME
 
 # 🔹 Écrit une valeur de la statistique suivie : une durée en heures, sinon un nombre court.
 func _format_value(value: float) -> String:

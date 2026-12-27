@@ -10,10 +10,13 @@ const REQUIRED_SECTIONS = {
 	"pet_types": TYPE_ARRAY,
 	"pets": TYPE_DICTIONARY,
 	"eggs": TYPE_ARRAY,
-	"upgrades": TYPE_DICTIONARY
+	"upgrades": TYPE_DICTIONARY,
+	"prestige": TYPE_DICTIONARY,
+	"rebirth": TYPE_DICTIONARY
 }
 const BASE_TYPE = "Classic"
-const SECRET_RARITY = "Secret"
+# Un pet secret n'a pas de stats à lui : voir get_secret_strength.
+const NO_STATS = {"CoinBoost": 0.0, "LuckBoost": 0.0, "GemBoost": 0.0}
 # Remplacé par l'objectif du palier dans la description d'un succès.
 const GOAL_MARK = "{goal}"
 const AUTO_HATCH_RECAP_MIN_SECONDS = 60.0
@@ -41,20 +44,22 @@ var pet_types: Array[Dictionary] = []
 var pet_definitions: Dictionary = {}
 var egg_definitions: Array[Dictionary] = []
 var gem_upgrades: Dictionary = {}
+var prestige: Dictionary = {}
+var rebirth: Dictionary = {}
 var achievements: Dictionary = {}
 var relics: Dictionary = {}
 var leaderboards: Dictionary = {}
 var models: Dictionary = {}
 
 # --- Réglages Reçus du Serveur ---
-var fusion_required_amount: int = 0
-var base_inventory_size: int = 0
-var base_team_size: int = 0
 var base_team_presets: int = 0
-var base_hatch_max: int = 0
 var dust_per_egg: int = 0
 var hatch_cycle_seconds: float = 1.0
 var min_offline_seconds: int = 0
+# Première rareté des pets secrets, leur force à cette rareté, et ce qu'ajoute chaque rareté ou type au-dessus.
+var secret_rarity: String = ""
+var secret_power: float = 0.0
+var secret_power_step: float = 0.0
 
 
 # --- Lecture de la Configuration ---
@@ -72,6 +77,8 @@ func apply(config: Dictionary) -> bool:
 	_read_pets(config.pets)
 	_read_eggs(config.eggs)
 	_read_upgrades(config.upgrades)
+	_read_prestige(config.prestige)
+	_read_rebirth(config.rebirth)
 	_read_achievements(config.get("achievements", {}))
 	_read_relics(config.get("relics", {}))
 	# Rangés {statistique: {name, description}}, dans l'ordre d'affichage (aucun avec un serveur plus ancien).
@@ -89,14 +96,13 @@ func get_client_version() -> String:
 
 # 🔹 Lit les réglages généraux. Les nombres d'un JSON sont tous décimaux : les entiers sont convertis ici.
 func _read_constants(constants: Dictionary):
-	fusion_required_amount = int(constants.fusion_required_amount)
-	base_inventory_size = int(constants.base_inventory_size)
-	base_team_size = int(constants.base_team_size)
 	base_team_presets = int(constants.get("base_team_presets", 0))
-	base_hatch_max = int(constants.base_hatch_max)
 	dust_per_egg = int(constants.get("dust_per_egg", 0))
 	hatch_cycle_seconds = float(constants.hatch_cycle_seconds)
 	min_offline_seconds = int(constants.min_offline_seconds)
+	secret_rarity = constants.secret_rarity
+	secret_power = float(constants.secret_power)
+	secret_power_step = float(constants.secret_power_step)
 
 # 🔹 Lit les raretés (couleur, ordre, seuil de chance, et poussière d'un pet supprimé).
 func _read_rarities(entries: Array):
@@ -121,16 +127,16 @@ func _read_pet_types(entries: Array):
 			"shader": TYPE_SHADERS.get(entry.name, "")
 		})
 
-# 🔹 Lit les espèces de pets.
+# 🔹 Lit les espèces de pets. Celles des secrets n'ont pas de stats.
 func _read_pets(entries: Dictionary):
 	pet_definitions = {}
 	for pet_name in entries:
 		pet_definitions[pet_name] = {
-			"base_stats": entries[pet_name].base_stats,
+			"base_stats": NO_STATS if entries[pet_name].base_stats == null else entries[pet_name].base_stats,
 			"model": _read_model_id(entries[pet_name].model)
 		}
 
-# 🔹 Lit les œufs, leurs pets et leurs récompenses d'index.
+# 🔹 Lit les œufs, leurs pets et leurs récompenses d'index. rebirths : ceux qu'il faut avoir faits pour ouvrir l'œuf.
 func _read_eggs(entries: Array):
 	egg_definitions = []
 	for entry in entries:
@@ -139,20 +145,44 @@ func _read_eggs(entries: Array):
 			"cost": int(entry.cost),
 			"model": _read_model_id(entry.model),
 			"available": entry.get("available", true),
-			"dust": entry.get("dust", ""),
+			"rebirths": int(entry.rebirths),
 			"pets": entry.pets,
 			"secret_pets": entry.secret_pets,
 			"rewards": entry.rewards
 		})
 
-# 🔹 Lit les améliorations achetables avec des gems.
+# 🔹 Lit les nodes du Gem Tree : leur place (colonne, ligne), le niveau d'un autre node qui les ouvre, et le prix de chaque niveau.
 func _read_upgrades(entries: Dictionary):
 	gem_upgrades = {}
 	for upgrade_id in entries:
-		var upgrade_def = entries[upgrade_id].duplicate()
-		upgrade_def.base_cost = int(upgrade_def.base_cost)
-		upgrade_def.max_level = int(upgrade_def.max_level)
-		gem_upgrades[upgrade_id] = upgrade_def
+		var entry = entries[upgrade_id]
+		gem_upgrades[upgrade_id] = {
+			"name": entry.name,
+			"description": entry.description,
+			"position": Vector2i(int(entry.position[0]), int(entry.position[1])),
+			"requires": {} if entry.requires == null else {"upgrade": entry.requires.upgrade, "level": int(entry.requires.level)},
+			"costs": entry.costs.map(func(cost): return int(cost)),
+			"increase_per_level": entry.increase_per_level
+		}
+
+# 🔹 Lit l'arbre de prestige. Un étage est la liste de ses nodes {effect, value, cost}, son mur en premier : le rang d'un node est sa place dans cette liste.
+func _read_prestige(entry: Dictionary):
+	prestige = {
+		"first_coins": float(entry.first_coins),
+		"first_points": int(entry.first_points),
+		"start_floors": int(entry.start_floors),
+		"nodes_per_gate": int(entry.nodes_per_gate),
+		"floors": entry.floors.map(func(floor_def): return [floor_def.gate] + floor_def.nodes)
+	}
+
+# 🔹 Lit les rebirths : le prix de chacun en points, ce qu'ils multiplient pour toujours, et le confort que donne chacun des premiers.
+func _read_rebirth(entry: Dictionary):
+	rebirth = {
+		"costs": entry.costs.map(func(cost): return int(cost)),
+		"coins": float(entry.coins),
+		"secret_luck": float(entry.secret_luck),
+		"comforts": entry.comforts
+	}
 
 # 🔹 Lit les succès et leurs paliers (aucun avec un serveur plus ancien).
 func _read_achievements(entries: Dictionary):
@@ -172,7 +202,7 @@ func _read_achievements(entries: Dictionary):
 			})
 		}
 
-# 🔹 Lit les relics, fabriquées avec la poussière des œufs (aucune avec un serveur plus ancien).
+# 🔹 Lit les relics, fabriquées avec de la poussière.
 func _read_relics(entries: Dictionary):
 	relics = {}
 	for relic_id in entries:
@@ -225,11 +255,6 @@ func get_type_color(type_name: String) -> Color:
 func get_pet_label(pet_name: String, type_name: String) -> String:
 	return pet_name if type_name == BASE_TYPE else "%s (%s)" % [pet_name, type_name]
 
-# 🔹 Retourne le nom d'une poussière, une par œuf et par type : « Basic Dust », « Golden Basic Dust ».
-func get_dust_name(egg_name: String, type_name: String) -> String:
-	var dust_name = get_egg_definition(egg_name).get("dust", "")
-	return dust_name if type_name == BASE_TYPE else "%s %s" % [type_name, dust_name]
-
 # 🔹 Indique si une espèce est un pet secret d'un œuf : elle reste cachée tant que le joueur ne l'a pas trouvée.
 func is_secret_pet(pet_name: String) -> bool:
 	return egg_definitions.any(func(egg_def): return pet_name in egg_def.secret_pets)
@@ -242,7 +267,7 @@ func get_title_text(title) -> String:
 
 # 🔹 Retourne la couleur des pets secrets de l'index.
 func get_secret_color() -> Color:
-	return rarities.get(SECRET_RARITY, {}).get("color", Color.WHITE)
+	return rarities[secret_rarity].color
 
 # 🔹 Retourne la rareté qui correspond à une chance de base, en pourcentage.
 func get_rarity_for_chance(chance: float) -> String:
@@ -292,31 +317,50 @@ func get_combined_chance(pet_data: Dictionary) -> float:
 		return base_pet_chance
 	return base_pet_chance * pet_data.type.chance / 100.0
 
-# 🔹 Calcule les stats finales d'un pet selon son espèce et son type.
+# 🔹 Calcule ce qu'un pet normal ajoute à l'équipe selon son espèce et son type (rien pour un secret).
 func calculate_final_stats(pet_base_name: String, pet_type_info: Dictionary) -> Dictionary:
 	var final_stats = pet_definitions[pet_base_name].base_stats.duplicate()
 	for stat_name in final_stats:
 		final_stats[stat_name] *= pet_type_info.stat_multiplier
 	return final_stats
 
-# 🔹 Calcule le coût d'une amélioration pour passer au niveau suivant, ou -1 si elle est inconnue.
-func get_upgrade_cost(upgrade_id: String, current_level: int) -> int:
-	if not gem_upgrades.has(upgrade_id):
-		return -1
-	var upgrade_def = gem_upgrades[upgrade_id]
-	match upgrade_def.cost_formula:
-		"exponential":
-			return int(upgrade_def.base_cost * pow(upgrade_def.cost_increase_factor, current_level))
-		"polynomial":
-			return upgrade_def.base_cost + int(pow(current_level, upgrade_def.cost_exponent) * upgrade_def.cost_multiplier)
-		"static":
-			return upgrade_def.base_cost
-	return -1
+# 🔹 Retourne la force d'un pet secret : la part du meilleur pet normal de l'équipe qu'il ajoute (1.5 pour 150 %), plus grande à chaque rareté et à chaque type. 0 pour un pet normal. Même calcul que strength sur le serveur.
+func get_secret_strength(pet_base_name: String, pet_type_info: Dictionary) -> float:
+	if not is_secret_pet(pet_base_name):
+		return 0.0
+	var rarity_steps = maxi(0, get_rarity_order(pet_base_name) - rarities[secret_rarity].order)
+	return secret_power + secret_power_step * (rarity_steps + pet_type_info.order)
 
-# 🔹 Indique si une amélioration a atteint son niveau maximal.
-func is_upgrade_maxed(upgrade_id: String, current_level: int) -> bool:
-	var max_level = gem_upgrades[upgrade_id].max_level
-	return max_level != -1 and current_level >= max_level
+
+# --- Gem Tree ---
+
+# 🔹 Retourne le nombre de niveaux d'une amélioration.
+func get_upgrade_max_level(upgrade_id: String) -> int:
+	return gem_upgrades[upgrade_id].costs.size()
+
+# 🔹 Retourne le bonus donné par tous les niveaux achetés d'une amélioration : chaque niveau donne pareil, ou a son propre bonus.
+func get_upgrade_bonus(upgrade_id: String, level: int) -> float:
+	var increase = gem_upgrades[upgrade_id].increase_per_level
+	if increase is Array:
+		return increase.slice(0, level).reduce(func(total, bonus): return total + bonus, 0.0)
+	return increase * level
+
+
+# --- Prestige et Rebirth ---
+
+# 🔹 Retourne les points de prestige mérités en tout pour des Coins gagnés depuis le dernier rebirth. Même calcul que prestige_points sur le serveur.
+func get_prestige_points(earned_coins: float) -> int:
+	if earned_coins < prestige.first_coins:
+		return 0
+	return floori(prestige.first_points * sqrt(earned_coins / prestige.first_coins) + 1e-9)
+
+# 🔹 Retourne les Coins à gagner en tout, depuis le dernier rebirth, pour mériter un nombre de points.
+func get_prestige_coins(points: int) -> float:
+	return prestige.first_coins * maxf(1.0, pow(points / float(prestige.first_points), 2.0))
+
+# 🔹 Retourne un node de l'arbre de prestige : étage à partir de 1 ; rang à partir de 1, ou 0 pour le mur de l'étage.
+func get_prestige_node(floor_number: int, rank: int) -> Dictionary:
+	return prestige.floors[floor_number - 1][rank]
 
 
 # --- Relics ---
@@ -336,7 +380,7 @@ func get_relic_type(relic_id: String, level: int) -> String:
 func get_relic_dust_type(relic_id: String, level: int) -> String:
 	return pet_types[level / relics[relic_id].levels_per_type].name
 
-# 🔹 Retourne le prix du niveau suivant d'une relic, en poussière de son œuf.
+# 🔹 Retourne le prix du niveau suivant d'une relic, en poussière.
 func get_relic_cost(relic_id: String, level: int) -> int:
 	var relic = relics[relic_id]
 	return int(relic.base_cost * pow(relic.cost_increase_factor, level % relic.levels_per_type))

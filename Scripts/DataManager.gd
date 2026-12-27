@@ -14,11 +14,19 @@ signal pity_changed(egg_name)
 signal achievements_changed
 signal dust_changed
 signal relics_changed
+signal prestige_changed
 signal message_emitted(text)
 
 # --- Constantes ---
 # Statistiques que le jeu fait avancer tout seul entre deux réponses du serveur.
 const ESTIMATED_STATS = ["total_coins_earned", "total_gems_earned", "time_played"]
+const FIRST_PRESTIGE_NODE = Vector2i(1, 1)
+# Gains possibles pour lancer le prestige automatique, en part des points déjà reçus depuis le dernier rebirth.
+const AUTO_PRESTIGE_RATIOS = [0.25, 0.5, 1.0, 2.0]
+const DEFAULT_AUTO_PRESTIGE_RATIO = 0.5
+# Nom et couleur d'un type que le joueur n'a pas encore découvert.
+const HIDDEN_TYPE_NAME = "???"
+const HIDDEN_TYPE_COLOR = Color(0.55, 0.55, 0.6)
 
 # --- Données de Progression du Joueur ---
 var coins: float = 0.0
@@ -33,7 +41,6 @@ var rarest_pet_ever_owned: Dictionary = {}
 
 var player_inventory: Array[Dictionary] = []
 var equipped_pets: Array[int] = []
-var max_equipped_pets: int = 0
 var team_presets: Dictionary = {}
 var new_slots: Dictionary = {}
 var locked_kinds: Dictionary = {}
@@ -51,11 +58,23 @@ var claimed_tiers: Dictionary = {}
 var ready_tiers: Dictionary = {}
 var title: Dictionary = {}
 
-# Poussières rangées {œuf: {type: quantité}}, et niveaux des relics rangés {relic: niveau}.
+# Poussières rangées {type: quantité}, et niveaux des relics rangés {relic: niveau}.
 var dust: Dictionary = {}
 var relic_levels: Dictionary = {}
 
-var permanent_luck_boost: float = 1.0
+# Prestige : Coins gagnés depuis le dernier rebirth, points à dépenser, points reçus depuis le dernier rebirth, et nodes
+# achetés rangés {Vector2i(étage, rang): true} (rang 0 : le mur de l'étage). comforts : ceux que le joueur a allumés.
+var cycle_coins: float = 0.0
+var prestige_points: int = 0
+var received_points: int = 0
+var prestige_nodes: Dictionary = {}
+var prestiges: int = 0
+var rebirths: int = 0
+var comforts: Array = []
+
+# Tout ce que l'équipe, les arbres, les rebirths, l'index, les succès et les relics donnent au joueur : calculé par le
+# serveur et reçu avec chaque réponse (Bonuses dans server/app/rules.py).
+var bonuses: Dictionary = {}
 var luck_percent: int = 100
 var can_set_luck: bool = false
 var is_private: bool = false
@@ -79,6 +98,7 @@ func notify(text: String):
 # 🔹 Remplace toute la partie par l'état envoyé par le serveur, puis prévient l'interface. Au lancement
 # (is_new_session), l'inventaire n'a aucun badge « NEW » ; ensuite, un pet arrivé entre deux états en a un.
 func load_state(state: Dictionary, is_new_session: bool):
+	bonuses = state.player.bonuses
 	discovered_pets = {}
 	new_discoveries = {}
 	for pet_name in state.discoveries:
@@ -111,7 +131,12 @@ func load_state(state: Dictionary, is_new_session: bool):
 	relic_levels = _to_int_values(state.get("relics", {}))
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
 	upgrade_levels = _to_int_values(state.upgrades)
-	recalculate_stats_from_upgrades()
+	prestige_nodes = {}
+	for place in state.prestige_nodes:
+		prestige_nodes[Vector2i(int(place[0]), int(place[1]))] = true
+	prestiges = int(state.prestiges)
+	rebirths = int(state.rebirths)
+	comforts = state.comforts
 	var owned_before = _owned_counts
 	_owned_counts = {}
 	player_inventory = _create_pets(state.pets)
@@ -129,6 +154,9 @@ func load_state(state: Dictionary, is_new_session: bool):
 	index_status_changed.emit()
 	achievements_changed.emit()
 	relics_changed.emit()
+	prestige_changed.emit()
+	for egg_name in pity:
+		pity_changed.emit(egg_name)
 
 # 🔹 Convertit en entiers les valeurs d'un dictionnaire reçu du serveur (les nombres d'un JSON sont tous décimaux).
 func _to_int_values(values: Dictionary) -> Dictionary:
@@ -140,9 +168,12 @@ func _to_int_values(values: Dictionary) -> Dictionary:
 
 # --- Monnaies et Statistiques ---
 
-# 🔹 Met à jour les monnaies et les statistiques, et prévient l'interface si le nombre de gems ou la poussière change.
+# 🔹 Met à jour les monnaies, les bonus et les statistiques, et prévient l'interface si les gems, la poussière ou les points de prestige changent.
 func set_progress(progress: Dictionary):
+	bonuses = progress.bonuses
 	coins = progress.coins
+	cycle_coins = progress.cycle_coins
+	received_points = int(progress.received_points)
 	time_played = int(progress.time_played)
 	eggs_hatched = int(progress.eggs_hatched)
 	total_coins_earned = progress.total_coins_earned
@@ -156,6 +187,9 @@ func set_progress(progress: Dictionary):
 	if new_dust != dust:
 		dust = new_dust
 		dust_changed.emit()
+	if int(progress.prestige_points) != prestige_points:
+		prestige_points = int(progress.prestige_points)
+		prestige_changed.emit()
 
 # 🔹 Retient le pet le plus rare jamais obtenu (null si le joueur n'en a encore aucun).
 func set_rarest_pet(rarest_pet):
@@ -231,11 +265,23 @@ func _create_pets(pets_by_kind: Dictionary) -> Array[Dictionary]:
 		for type_name in pets_by_kind[pet_name]:
 			var type_info = GameConfig.get_type_by_name(type_name)
 			var stats = GameConfig.calculate_final_stats(pet_name, type_info)
+			var strength = GameConfig.get_secret_strength(pet_name, type_info)
 			var kind_key = get_kind_key(pet_name, type_name)
 			_owned_counts[kind_key] = _owned_counts.get(kind_key, 0) + pets_by_kind[pet_name][type_name].size()
 			for pet_id in pets_by_kind[pet_name][type_name]:
-				pets.append({"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats})
+				pets.append({"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats, "strength": strength})
 	return pets
+
+# 🔹 Retourne ce qu'un pet ajoute à l'équipe actuelle : ses stats, ou pour un secret, une part de celles du meilleur pet normal équipé.
+func get_real_stats(pet: Dictionary) -> Dictionary:
+	if pet.strength == 0.0:
+		return pet.stats
+	var best_stats = GameConfig.NO_STATS.duplicate()
+	for pet_id in equipped_pets:
+		var stats = get_pet_by_id(pet_id).get("stats", GameConfig.NO_STATS)
+		for stat_name in best_stats:
+			best_stats[stat_name] = maxf(best_stats[stat_name], pet.strength * stats[stat_name])
+	return best_stats
 
 
 # --- Équipe ---
@@ -252,12 +298,11 @@ func set_team_preset(preset: int, pets: Array):
 
 # 🔹 Retourne le nombre d'équipes que le joueur peut enregistrer (base + amélioration team_presets).
 func get_team_preset_count() -> int:
-	return GameConfig.base_team_presets + int(_get_upgrade_bonus("team_presets"))
+	return int(bonuses.team_presets)
 
 # 🔹 Retourne le nombre d'équipes enregistrées possible une fois tous les emplacements achetés.
 func get_max_team_presets() -> int:
-	var upgrade_def = GameConfig.gem_upgrades.get("team_presets", {"max_level": 0, "increase_per_level": 0})
-	return GameConfig.base_team_presets + int(upgrade_def.max_level * upgrade_def.increase_per_level)
+	return GameConfig.base_team_presets + int(GameConfig.get_upgrade_bonus("team_presets", GameConfig.get_upgrade_max_level("team_presets")))
 
 # 🔹 Range les numéros des pets équipés, sans prévenir l'interface.
 func _set_team_ids(pet_ids: Array):
@@ -327,6 +372,14 @@ func get_discovered_types(index: Dictionary = get_own_index()) -> Array:
 	return get_all_types().filter(func(type_name):
 		return type_name == GameConfig.BASE_TYPE or index.pets.values().any(func(types): return types.has(type_name)))
 
+# 🔹 Retourne le nom d'un type, ou « ??? » tant que le joueur n'en a eu aucun pet : il reste caché partout, comme son onglet dans l'index.
+func get_type_label(type_name: String) -> String:
+	return type_name if type_name in get_discovered_types() else HIDDEN_TYPE_NAME
+
+# 🔹 Retourne la couleur d'un type, ou du gris tant qu'il est caché.
+func get_type_label_color(type_name: String) -> Color:
+	return GameConfig.get_type_color(type_name) if type_name in get_discovered_types() else HIDDEN_TYPE_COLOR
+
 # 🔹 Pourcentage d'espèces découvertes, dans n'importe quel type. Les pets secrets ne comptent pas.
 func get_index_completion(index: Dictionary = get_own_index()) -> float:
 	var total = 0
@@ -373,10 +426,9 @@ func set_egg_pity(egg_name: String, gauges: Dictionary):
 func get_claimed_tiers(achievement_id: String) -> int:
 	return claimed_tiers.get(achievement_id, 0)
 
-# 🔹 Note des paliers comme réclamés, et recalcule la chance qu'ils ont pu donner.
+# 🔹 Note des paliers comme réclamés.
 func set_claimed_tiers(tiers: Dictionary):
 	claimed_tiers.merge(_to_int_values(tiers), true)
-	recalculate_stats_from_upgrades()
 
 # 🔹 Remplace les récompenses à réclamer par celles du serveur, et annonce au joueur les succès qu'il vient de terminer.
 func set_ready_tiers(tiers: Dictionary):
@@ -446,14 +498,6 @@ func _count_types(type_names: Array, lowest_type: String) -> int:
 	var lowest_order = 0 if lowest_type.is_empty() else GameConfig.get_type_by_name(lowest_type).order
 	return type_names.filter(func(type_name): return GameConfig.get_type_by_name(type_name).order >= lowest_order).size()
 
-# 🔹 Additionne la chance permanente des paliers réclamés.
-func get_achievement_luck_bonus() -> float:
-	var total_bonus = 0.0
-	for achievement_id in claimed_tiers:
-		for tier in GameConfig.achievements[achievement_id].tiers.slice(0, claimed_tiers[achievement_id]):
-			total_bonus += tier.permanent_luck
-	return total_bonus
-
 # 🔹 Lit le titre envoyé par le serveur : null devient un dictionnaire vide.
 func _read_title(new_title) -> Dictionary:
 	return {} if new_title == null else {"achievement_id": new_title.achievement_id, "tier": int(new_title.tier)}
@@ -461,9 +505,9 @@ func _read_title(new_title) -> Dictionary:
 
 # --- Poussières et Relics ---
 
-# 🔹 Retourne combien le joueur a de poussière d'un œuf, dans un type.
-func get_dust(egg_name: String, type_name: String) -> float:
-	return dust.get(egg_name, {}).get(type_name, 0.0)
+# 🔹 Retourne combien le joueur a de poussière d'un type.
+func get_dust(type_name: String) -> float:
+	return dust.get(type_name, 0.0)
 
 # 🔹 Retourne le niveau d'une relic (0 : pas encore fabriquée).
 func get_relic_level(relic_id: String) -> int:
@@ -474,95 +518,157 @@ func set_relic_level(relic_id: String, new_level: int):
 	relic_levels[relic_id] = new_level
 	relics_changed.emit()
 
-# 🔹 Multiplicateur donné par les relics qui ont ce bonus (coins, gems, types ou dust).
-func get_relic_boost(bonus: String) -> float:
-	var boost = 1.0
-	for relic_id in GameConfig.relics:
-		if GameConfig.relics[relic_id].bonus == bonus:
-			boost += GameConfig.get_relic_bonus(relic_id, get_relic_level(relic_id))
-	return boost
 
-
-# --- Améliorations ---
+# --- Gem Tree ---
 
 # 🔹 Retourne le niveau actuel d'une amélioration.
 func get_upgrade_level(upgrade_id: String) -> int:
 	return upgrade_levels.get(upgrade_id, 0)
 
-# 🔹 Retourne le coût du prochain niveau d'une amélioration.
+# 🔹 Retourne le coût du prochain niveau d'une amélioration, ou -1 si elle est au maximum.
 func get_upgrade_cost(upgrade_id: String) -> int:
-	return GameConfig.get_upgrade_cost(upgrade_id, get_upgrade_level(upgrade_id))
+	return -1 if is_upgrade_maxed(upgrade_id) else GameConfig.gem_upgrades[upgrade_id].costs[get_upgrade_level(upgrade_id)]
 
-# 🔹 Modifie le niveau d'une amélioration, recalcule les stats et prévient l'interface.
+# 🔹 Indique si une amélioration a atteint son niveau maximal.
+func is_upgrade_maxed(upgrade_id: String) -> bool:
+	return get_upgrade_level(upgrade_id) >= GameConfig.get_upgrade_max_level(upgrade_id)
+
+# 🔹 Indique si le node d'avant a le niveau demandé. Une amélioration déjà achetée reste ouverte.
+func is_upgrade_open(upgrade_id: String) -> bool:
+	var requires = GameConfig.gem_upgrades[upgrade_id].requires
+	return requires.is_empty() or get_upgrade_level(upgrade_id) > 0 or get_upgrade_level(requires.upgrade) >= requires.level
+
+# 🔹 Modifie le niveau d'une amélioration et prévient l'interface.
 func set_upgrade_level(upgrade_id: String, new_level: int):
 	upgrade_levels[upgrade_id] = new_level
-	recalculate_stats_from_upgrades()
 	upgrades_changed.emit()
 
-# 🔹 Recalcule la taille d'équipe et la chance permanente (upgrades + récompenses d'index + succès).
-func recalculate_stats_from_upgrades():
-	max_equipped_pets = GameConfig.base_team_size + int(_get_upgrade_bonus("team_slots"))
-	permanent_luck_boost = 1.0 + _get_upgrade_bonus("permanent_luck") + get_index_luck_bonus() + get_achievement_luck_bonus()
 
-# 🔹 Additionne les bonus de chance permanente des récompenses d'index déjà réclamées.
-func get_index_luck_bonus() -> float:
-	var total_bonus = 0.0
-	for egg_def in GameConfig.egg_definitions:
-		for type_name in egg_def.rewards:
-			var reward = egg_def.rewards[type_name]
-			if reward.type == "permanent_luck" and get_index_status(egg_def.name, type_name) == "claimed":
-				total_bonus += reward.value
-	return total_bonus
+# --- Prestige et Rebirth ---
+#
+# Mêmes règles que le serveur (can_buy_node et can_rebirth dans server/app/rules.py), pour montrer ce qui s'achète.
 
-# 🔹 Retourne le bonus total donné par une amélioration à son niveau actuel.
-func _get_upgrade_bonus(upgrade_id: String) -> float:
-	return GameConfig.gem_upgrades.get(upgrade_id, {}).get("increase_per_level", 0) * get_upgrade_level(upgrade_id)
+# 🔹 Retourne les points que donnerait un prestige maintenant.
+func get_pending_points() -> int:
+	return maxi(0, GameConfig.get_prestige_points(cycle_coins) - received_points)
+
+# 🔹 Indique si un œuf est en vente et ouvert par les rebirths du joueur.
+func is_egg_open(egg_def: Dictionary) -> bool:
+	return egg_def.available and egg_def.rebirths <= rebirths
+
+# 🔹 Retourne le nombre d'étages que les rebirths du joueur lui permettent d'ouvrir.
+func get_reachable_floors() -> int:
+	return mini(GameConfig.prestige.start_floors + rebirths, GameConfig.prestige.floors.size())
+
+# 🔹 Indique si un étage est ouvert : son mur est acheté (le premier étage n'en a pas).
+func is_floor_open(floor_number: int) -> bool:
+	return floor_number <= get_reachable_floors() and (floor_number == 1 or prestige_nodes.has(Vector2i(floor_number, 0)))
+
+# 🔹 Compte les nodes achetés dans un étage, sans son mur.
+func count_floor_nodes(floor_number: int) -> int:
+	return prestige_nodes.keys().filter(func(place): return place.x == floor_number and place.y > 0).size()
+
+# 🔹 Indique si un étage a assez de nodes pour passer au mur suivant.
+func is_floor_done(floor_number: int) -> bool:
+	return is_floor_open(floor_number) and count_floor_nodes(floor_number) >= GameConfig.prestige.nodes_per_gate
+
+# 🔹 Indique si un node peut s'acheter, sans regarder son prix. Le premier node de l'arbre passe avant tous les autres.
+func can_buy_prestige_node(place: Vector2i) -> bool:
+	if prestige_nodes.has(place):
+		return false
+	if not prestige_nodes.has(FIRST_PRESTIGE_NODE):
+		return place == FIRST_PRESTIGE_NODE
+	if place.y == 0:
+		return place.x <= get_reachable_floors() and is_floor_done(place.x - 1)
+	return is_floor_open(place.x)
+
+# 🔹 Indique si les points du joueur suffisent pour au moins un node.
+func has_affordable_node() -> bool:
+	for floor_number in range(1, get_reachable_floors() + 1):
+		for rank in range(GameConfig.prestige.floors[floor_number - 1].size()):
+			var place = Vector2i(floor_number, rank)
+			if can_buy_prestige_node(place) and GameConfig.get_prestige_node(floor_number, rank).cost <= prestige_points:
+				return true
+	return false
+
+# 🔹 Retourne le prix du prochain rebirth en points, ou -1 s'ils sont tous faits.
+func get_rebirth_cost() -> int:
+	return GameConfig.rebirth.costs[rebirths] if rebirths < GameConfig.rebirth.costs.size() else -1
+
+# 🔹 Indique si le prochain rebirth peut se faire, sans regarder son prix : c'est le mur tout en haut de l'arbre.
+func can_rebirth() -> bool:
+	return get_rebirth_cost() >= 0 and is_floor_done(get_reachable_floors())
+
+# 🔹 Note un node comme acheté, et prévient l'interface.
+func add_prestige_node(place: Vector2i):
+	prestige_nodes[place] = true
+	prestige_changed.emit()
+
+# 🔹 Indique si un confort est débloqué : chaque rebirth en donne un, dans l'ordre.
+func is_comfort_unlocked(comfort_id: String) -> bool:
+	return comfort_id in GameConfig.rebirth.comforts.slice(0, rebirths)
+
+# 🔹 Retient les conforts allumés, et prévient l'interface.
+func set_comforts(new_comforts: Array):
+	comforts = new_comforts
+	prestige_changed.emit()
+
+# 🔹 Retourne le gain choisi par le joueur pour lancer le prestige automatique.
+func get_auto_prestige_ratio() -> float:
+	var ratio = SaveManager.load_setting("gameplay/auto_prestige_ratio", DEFAULT_AUTO_PRESTIGE_RATIO)
+	return ratio if ratio in AUTO_PRESTIGE_RATIOS else DEFAULT_AUTO_PRESTIGE_RATIO
+
+# 🔹 Indique si le prestige automatique doit partir : il est allumé, et rapporte assez. Le premier du cycle part dès le premier palier de points.
+func is_auto_prestige_ready() -> bool:
+	return "auto_prestige" in comforts and get_pending_points() >= maxf(GameConfig.prestige.first_points, received_points * get_auto_prestige_ratio())
 
 
-# --- Stats Dérivées ---
+# --- Bonus du Joueur ---
 
 # 🔹 Multiplicateur de chance utilisé pour ouvrir les œufs, d'après le réglage du joueur.
 func get_total_luck_boost() -> float:
-	return get_luck_boost_at(luck_percent)
+	return bonuses.luck
 
-# 🔹 Multiplicateur de chance (pets équipés × bonus permanent) si le joueur utilise percent % de ses bonus.
+# 🔹 Multiplicateur de chance si le joueur utilise percent % de ses bonus.
 func get_luck_boost_at(percent: int) -> float:
-	var full_boost = (1.0 + _sum_equipped_stat("LuckBoost", 1.0)) * permanent_luck_boost
-	return 1.0 + (full_boost - 1.0) * percent / 100.0
+	return 1.0 + (bonuses.full_luck - 1.0) * percent / 100.0
 
-# 🔹 Vitesse d'éclosion donnée par l'amélioration hatch_speed.
+# 🔹 Multiplicateur de la chance des pets secrets, à part des autres.
+func get_secret_luck_boost() -> float:
+	return bonuses.secret_luck
+
+# 🔹 Vitesse d'éclosion.
 func get_total_speed_boost() -> float:
-	return 1.0 + _get_upgrade_bonus("hatch_speed")
+	return bonuses.speed
 
-# 🔹 Chance qu'un œuf donne son pet en double, entre 0 et 1 (amélioration critical_hatch).
+# 🔹 Chance qu'un œuf donne son pet en double, entre 0 et 1.
 func get_critical_chance() -> float:
-	return _get_upgrade_bonus("critical_hatch")
+	return bonuses.critical_chance
 
-# 🔹 Multiplicateur de coins donné par l'amélioration coin_multiplier.
-func get_coin_multiplier() -> float:
-	return 1.0 + _get_upgrade_bonus("coin_multiplier")
-
-# 🔹 Coins gagnés par seconde (CoinBoost des pets équipés × multiplicateur × relics).
+# 🔹 Coins gagnés par seconde.
 func get_coins_per_second() -> float:
-	return (1.0 + _sum_equipped_stat("CoinBoost", 1.0)) * get_coin_multiplier() * get_relic_boost("coins")
+	return bonuses.coins_per_second
 
-# 🔹 Gems gagnées par seconde (somme des GemBoost des pets équipés × relics).
+# 🔹 Gems gagnées par seconde.
 func get_gems_per_second() -> float:
-	return _sum_equipped_stat("GemBoost", 0.0) * get_relic_boost("gems")
+	return bonuses.gems_per_second
 
-# 🔹 Taille maximale de l'inventaire (base + amélioration inventory_slots).
+# 🔹 Multiplicateur de toute la poussière gagnée.
+func get_dust_boost() -> float:
+	return bonuses.dust
+
+# 🔹 Nombre de pets à réunir pour une fusion.
+func get_fusion_cost() -> int:
+	return int(bonuses.fusion_cost)
+
+# 🔹 Nombre de places dans l'équipe.
+func get_team_size() -> int:
+	return int(bonuses.team_size)
+
+# 🔹 Taille maximale de l'inventaire.
 func get_max_inventory_size() -> int:
-	return GameConfig.base_inventory_size + int(_get_upgrade_bonus("inventory_slots"))
+	return int(bonuses.inventory_size)
 
-# 🔹 Nombre maximal d'œufs ouverts en une fois (base + amélioration hatch_max).
+# 🔹 Nombre maximal d'œufs ouverts en une fois.
 func get_hatch_max() -> int:
-	return GameConfig.base_hatch_max + int(_get_upgrade_bonus("hatch_max"))
-
-# 🔹 Additionne une stat des pets équipés, en retirant une valeur neutre à chacun.
-func _sum_equipped_stat(stat_name: String, neutral_value: float) -> float:
-	var total = 0.0
-	for pet_id in equipped_pets:
-		var pet = get_pet_by_id(pet_id)
-		if not pet.is_empty():
-			total += pet.stats[stat_name] - neutral_value
-	return total
+	return int(bonuses.hatch_max)

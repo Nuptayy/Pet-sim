@@ -9,7 +9,9 @@ signal offline_target_requested(egg_name)
 
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
+const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const PITY_GAUGE_SCENE = preload("res://Scenes/PityGauge.tscn")
+const LOCKED_COLOR = Color(1.0, 1.0, 1.0, 0.55)
 
 # --- Références aux Nœuds ---
 @onready var preview_viewport_container: SubViewportContainer = %EggPreview
@@ -34,10 +36,9 @@ func _ready():
 
 # 🔹 Configure le panneau avec les données d'un œuf et connecte les signaux.
 func setup(egg_definition: Dictionary, number_of_egg_max: int):
-	egg_name = egg_definition.name
-	_egg_definition = egg_definition
-	%Hatch1Button.text = "(E) Hatch 1 (%d Coins)" % egg_definition.cost
-	%HatchMaxButton.text = "(R) Hatch %d" % number_of_egg_max
+	_set_egg(egg_definition)
+	%Hatch1Button.text = "(E) Hatch 1 (%s Coins)" % NumberFormat.format_short(egg_definition.cost)
+	%HatchMaxButton.text = "(R) Hatch %d (%s Coins)" % [number_of_egg_max, NumberFormat.format_short(egg_definition.cost * number_of_egg_max)]
 	%AutoHatchButton.text = "(T) Auto Hatch"
 	%SelectButton.text = "Select"
 	%Hatch1Button.pressed.connect(func(): hatch_requested.emit(egg_name, 1))
@@ -49,6 +50,14 @@ func setup(egg_definition: Dictionary, number_of_egg_max: int):
 	%OfflineTargetButton.visible = DataManager.get_upgrade_level("offline_rewards") > 0
 	DataManager.pity_changed.connect(_on_pity_changed)
 	_show_pity_gauges()
+
+# 🔹 Montre un œuf que le joueur ne peut pas encore ouvrir, avec le rebirth qui l'ouvre.
+func setup_locked(egg_definition: Dictionary):
+	_set_egg(egg_definition)
+	%ButtonContainer.hide()
+	%LockedLabel.show()
+	%LockedLabel.text = "S'ouvre au rebirth %d" % egg_definition.rebirths
+	modulate = LOCKED_COLOR
 
 # 🔹 Met à jour l'apparence du bouton "Select" pour indiquer s'il est actif.
 func set_selected(is_selected: bool):
@@ -69,6 +78,12 @@ func _on_pity_changed(changed_egg_name: String):
 
 
 # --- Méthodes Internes ---
+
+# 🔹 Associe le panneau à un œuf et montre son nom.
+func _set_egg(egg_definition: Dictionary):
+	egg_name = egg_definition.name
+	_egg_definition = egg_definition
+	%NameLabel.text = egg_name
 
 # 🔹 Affiche une jauge par pet rare de l'œuf.
 func _show_pity_gauges():

@@ -9,6 +9,7 @@ signal auto_hatch_ended(recap)
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const Dust = preload("res://Scripts/Dust.gd")
+const TreeTexts = preload("res://Scripts/TreeTexts.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
 # Un pet occupe la moitié de sa case : au-delà de 1.90, il passerait sur ses voisins.
 const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.50, 1.70, 1.90]
@@ -22,6 +23,7 @@ const LABEL_OUTLINE_SIZE = 14
 const LABEL_PIXELS_PER_EGG = 300.0
 const LABEL_DISTANCE_RATIO = 0.72
 const CRITICAL_COLOR = Color.GOLD
+const COIN_CHECK_SECONDS = 1.0
 
 # --- Paramètres de Jeu ---
 @export var global_egg_scale_multiplier: float = 0.5
@@ -33,6 +35,7 @@ var auto_hatch_enabled: bool = false
 var active_hatch_instances: Array[Dictionary] = []
 var _egg_local_size: float = 1.0
 var _auto_session: Dictionary = {}
+var _is_prestiging: bool = false
 
 # --- Références Externes (fournies par main.gd) ---
 var camera: Camera3D
@@ -68,11 +71,16 @@ func _toggle_auto_hatch(egg_name: String):
 
 # 🔹 Enchaîne les éclosions tant que l'auto-hatch est actif, puis rend la main à l'interface, avec un récap si la session a duré.
 func _auto_hatch_loop(egg_name: String):
-	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}}
+	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}, "prestiges": 0, "points": 0}
 	set_process(true)
 	while auto_hatch_enabled and is_inside_tree():
 		if not is_hatching:
-			var result = await _start_hatch_sequence(egg_name, NumberOfEggMax, true)
+			await prestige_if_ready()
+			var egg_to_open = _choose_auto_egg(egg_name)
+			if egg_to_open.is_empty():
+				await _wait(COIN_CHECK_SECONDS)
+				continue
+			var result = await _start_hatch_sequence(egg_to_open, NumberOfEggMax, true)
 			if result.ok:
 				_add_to_auto_session(result)
 			else:
@@ -107,6 +115,35 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 	return result
 
 
+# --- Prestige Automatique ---
+
+# 🔹 Fait le prestige automatique s'il est prêt, puis l'annonce. Jamais pendant une ouverture : le serveur le refuserait.
+func prestige_if_ready():
+	if is_hatching or _is_prestiging or not DataManager.is_auto_prestige_ready():
+		return
+	_is_prestiging = true
+	var result = await Backend.prestige()
+	_is_prestiging = false
+	if not result.ok:
+		return
+	DataManager.notify("Prestige automatique : + %s" % TreeTexts.format_points(int(result.points)))
+	if auto_hatch_enabled:
+		_auto_session.prestiges += 1
+		_auto_session.points += int(result.points)
+
+# 🔹 Choisit l'œuf suivant de l'auto-hatch : toujours celui du joueur, sauf avec le prestige automatique, qui vide les Coins. C'est
+# alors le plus cher qu'il peut payer, sans dépasser le sien, ou aucun (vide) : l'auto-hatch attend au lieu de s'arrêter.
+func _choose_auto_egg(egg_name: String) -> String:
+	if not "auto_prestige" in DataManager.comforts:
+		return egg_name
+	var best_egg = {"name": "", "cost": 0}
+	var highest_cost = GameConfig.get_egg_definition(egg_name).cost
+	for egg_def in GameConfig.egg_definitions:
+		if DataManager.is_egg_open(egg_def) and egg_def.cost <= highest_cost and egg_def.cost * NumberOfEggMax <= DataManager.coins and egg_def.cost > best_egg.cost:
+			best_egg = egg_def
+	return best_egg.name
+
+
 # --- Récap de l'Auto-Hatch ---
 
 # 🔹 Compte les œufs et la poussière d'une ouverture, et range par sorte les pets que l'auto-delete n'a pas supprimés.
@@ -129,6 +166,8 @@ func _create_auto_hatch_recap() -> Dictionary:
 		"eggs": _auto_session.eggs,
 		"stop_reason": _auto_session.stop_reason,
 		"dust": _auto_session.dust,
+		"prestiges": _auto_session.prestiges,
+		"points": _auto_session.points,
 		"best_groups": best_groups.slice(0, GameConfig.AUTO_HATCH_RECAP_MAX_KINDS)
 	}
 

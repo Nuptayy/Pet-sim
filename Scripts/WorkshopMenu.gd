@@ -15,7 +15,7 @@ var _is_waiting: bool = false
 # 🔹 Crée une ligne par relic, et suit la poussière du joueur.
 func _ready():
 	%CloseButton.pressed.connect(hide)
-	%HelpLabel.text = "Chaque œuf ouvert donne %d poussière. Un pet supprimé en donne aussi : plus il est rare, plus il en donne, dans la couleur de son type." % GameConfig.dust_per_egg
+	%HelpLabel.text = "Chaque œuf ouvert donne %d Classic Dust. Un pet supprimé donne de la poussière de son type : plus il est rare, plus il en donne." % GameConfig.dust_per_egg
 	for relic_id in GameConfig.relics:
 		var row = ROW_SCENE.instantiate()
 		%RelicList.add_child(row)

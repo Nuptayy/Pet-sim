@@ -28,7 +28,9 @@ func open_for_egg(egg_name: String):
 		child.free()
 	rarity_groups.clear()
 	var egg_filters = _filters_being_saved.get(egg_name, DataManager.auto_delete_filters.get(egg_name, {}))
-	var all_rarity_names: Array = GameConfig.rarities.keys()
+	# Les raretés des pets secrets n'y sont pas : ils ne sont jamais supprimés.
+	var secret_order = GameConfig.rarities[GameConfig.secret_rarity].order
+	var all_rarity_names: Array = GameConfig.rarities.keys().filter(func(rarity_name): return GameConfig.rarities[rarity_name].order < secret_order)
 	all_rarity_names.sort_custom(func(a, b): return GameConfig.rarities[a].order < GameConfig.rarities[b].order)
 	var discovered_types_names = DataManager.get_discovered_types()
 	var discovered_types_data = GameConfig.pet_types.filter(func(t): return t.name in discovered_types_names)

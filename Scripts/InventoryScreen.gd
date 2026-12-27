@@ -15,9 +15,10 @@ const PET_SLOT_WIDTH = 128
 const PET_SLOT_H_SEP = 4
 const NO_PET_ID = -1
 const MAX_SLIDER_TICKS = 21
-const EQUIP_BEST_STATS = ["CoinBoost", "LuckBoost"]
+const EQUIP_BEST_STATS = ["CoinBoost", "LuckBoost", "GemBoost"]
 const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
 const LOCKED_MESSAGE = "Ce pet est verrouillé."
+const SECRET_MESSAGE = "Un pet secret ne se supprime pas."
 
 # --- Références aux Nœuds ---
 @onready var main_area: MarginContainer = $MarginContainer
@@ -59,7 +60,7 @@ var _grouped_inventory: Array[Dictionary] = []
 var _selected_group_key: String = ""
 var _selected_equipped_id: int = NO_PET_ID
 var _displayed_model_key: String = ""
-var _sort_options = ["Rarity", "CoinBoost", "LuckBoost", "Count"]
+var _sort_options = ["Rarity"] + EQUIP_BEST_STATS + ["Count"]
 var _current_sort_index = 0
 var _search_text: String = ""
 var _redraw_queued: bool = false
@@ -239,7 +240,7 @@ func _on_equip_pressed():
 	if not pet_group.is_empty():
 		await _act_on_selection(Backend.equip_pet.bind(pet_group.first_id))
 
-# 🔹 Fusionne 10 pets du groupe sélectionné.
+# 🔹 Fusionne des pets du groupe sélectionné.
 func _on_fuse_pressed():
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if not pet_group.is_empty():
@@ -411,8 +412,8 @@ func _toggle_mass_selection(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
 	if pet_group.is_empty():
 		return
-	if DataManager.is_kind_locked(group_key):
-		DataManager.notify(LOCKED_MESSAGE)
+	if DataManager.is_kind_locked(group_key) or pet_group.data.strength > 0.0:
+		DataManager.notify(SECRET_MESSAGE if pet_group.data.strength > 0.0 else LOCKED_MESSAGE)
 		return
 	var quantity = _mass_selection.get(group_key, 0)
 	var was_active = group_key == _mass_active_key
@@ -520,13 +521,13 @@ func _get_dust_text(quantities: Dictionary) -> String:
 	for group_key in quantities:
 		var pet_data = _get_group_from_key(group_key).data
 		Dust.add(gained_dust, Dust.get_deletion_gain(pet_data.base_name, pet_data.type.name, quantities[group_key]))
-	return "" if gained_dust.is_empty() else "\nTu recevras :\n%s" % Dust.format(gained_dust)
+	return "" if gained_dust.is_empty() else "\nTu recevras %s." % Dust.format(gained_dust)
 
 # 🔹 Reconstruit la barre d'équipe avec un slot par place disponible.
 func _redraw_team_bar():
 	unequip_all_button.disabled = DataManager.equipped_pets.is_empty()
 	PetVisuals.clear_children(team_bar_container)
-	for i in range(DataManager.max_equipped_pets):
+	for i in range(DataManager.get_team_size()):
 		var slot = TEAM_SLOT_SCENE.instantiate()
 		team_bar_container.add_child(slot)
 		slot.custom_minimum_size = TEAM_SLOT_SIZE
@@ -548,9 +549,13 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	rarity_label.text = rarity_name
 	rarity_label.add_theme_color_override("font_color", GameConfig.rarities[rarity_name].color)
 	chance_label.text = "(%s)" % NumberFormat.format_chance(GameConfig.get_combined_chance(pet_data))
-	coin_boost_label.text = "Coin Boost: x%s" % pet_data.stats.CoinBoost
-	luck_boost_label.text = "Luck Boost: x%s" % pet_data.stats.LuckBoost
-	gem_boost_label.text = "Gem Boost: %.4f/s" % pet_data.stats.GemBoost
+	var is_secret = pet_data.strength > 0.0
+	var stats = DataManager.get_real_stats(pet_data)
+	%StrengthLabel.visible = is_secret
+	%StrengthLabel.text = "Force : %d%% du meilleur\npet normal de ton équipe" % roundi(100.0 * pet_data.strength)
+	coin_boost_label.text = "Coins : +%s/s" % NumberFormat.format_gain(stats.CoinBoost)
+	luck_boost_label.text = "Luck : %s" % NumberFormat.format_bonus(stats.LuckBoost)
+	gem_boost_label.text = "Gems : +%s/s" % NumberFormat.format_gain(stats.GemBoost)
 	var is_locked = DataManager.is_kind_locked(_make_group_key(pet_data))
 	_update_equip_button_state(is_equipped)
 	_update_fuse_button_state(pet_data, count_owned, is_equipped, is_locked)
@@ -558,6 +563,7 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	lock_button.disabled = false
 	lock_button.text = "Déverrouiller" if is_locked else "Verrouiller"
 	delete_button.text = "Delete : bloqué" if is_locked else "Delete"
+	delete_button.visible = not is_secret
 	delete_button.disabled = is_equipped or is_locked
 	if _is_waiting:
 		_block_action_buttons()
@@ -570,7 +576,7 @@ func _update_equip_button_state(is_equipped: bool):
 		equip_button.disabled = false
 		return
 	equip_button.text = "Equip"
-	equip_button.disabled = DataManager.equipped_pets.size() >= DataManager.max_equipped_pets
+	equip_button.disabled = DataManager.equipped_pets.size() >= DataManager.get_team_size()
 
 # 🔹 Règle le bouton de fusion selon le nombre de pets possédés, le type suivant et le verrou.
 func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipped: bool, is_locked: bool):
@@ -585,8 +591,8 @@ func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipp
 		fuse_button.text = "Fuse : bloqué"
 		fuse_button.disabled = true
 		return
-	fuse_button.text = "Fuse: %d/%d" % [count_owned, GameConfig.fusion_required_amount]
-	fuse_button.disabled = count_owned < GameConfig.fusion_required_amount
+	fuse_button.text = "Fuse: %d/%d" % [count_owned, DataManager.get_fusion_cost()]
+	fuse_button.disabled = count_owned < DataManager.get_fusion_cost()
 
 # 🔹 Affiche le modèle 3D du pet sélectionné, sans le recréer s'il est déjà affiché.
 func _update_details_model(pet_data: Dictionary):
@@ -646,10 +652,11 @@ func _sort_grouped_inventory():
 		match sort_by:
 			"Rarity":
 				return GameConfig.get_combined_chance(a.data) < GameConfig.get_combined_chance(b.data)
-			"CoinBoost":
-				return a.data.stats.CoinBoost > b.data.stats.CoinBoost
-			"LuckBoost":
-				return a.data.stats.LuckBoost > b.data.stats.LuckBoost
+			"CoinBoost", "LuckBoost", "GemBoost":
+				# Les secrets d'abord, du plus fort au plus faible : ils valent toujours plus que le pet normal qu'ils suivent.
+				if a.data.strength != b.data.strength:
+					return a.data.strength > b.data.strength
+				return a.data.stats[sort_by] > b.data.stats[sort_by]
 			"Count":
 				return a.count > b.count
 		return false)

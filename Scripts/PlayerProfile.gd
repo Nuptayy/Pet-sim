@@ -48,7 +48,7 @@ func open(profile: Dictionary, takes_keyboard: bool):
 
 # 🔹 Remplit les statistiques du profil.
 func _show_stats(profile: Dictionary):
-	%LuckLabel.text = "x%s" % NumberFormat.format_short(profile.luck) if profile.luck >= 1000.0 else "x%.2f" % profile.luck
+	%LuckLabel.text = NumberFormat.format_multiplier(profile.luck)
 	%ProfileCoinsLabel.text = NumberFormat.format_exact(profile.coins)
 	%ProfileCoinsPerSecondLabel.text = "%s /s" % NumberFormat.format_short(profile.coins_per_second)
 	%ProfileGemsLabel.text = NumberFormat.format_exact(profile.gems)

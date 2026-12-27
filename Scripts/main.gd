@@ -5,16 +5,20 @@ extends Node
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const AUTO_HATCH_RECAP_SCENE = preload("res://Scenes/AutoHatchRecap.tscn")
 const TOAST_VISIBLE_DURATION = 1.5
+const TOAST_SECONDS_PER_LETTER = 0.045
+const TOAST_BACKGROUND = Color(0.0, 0.0, 0.0, 0.8)
 const TOAST_FADE_DURATION = 0.5
 
 # --- Références aux Nœuds ---
 @onready var hatching_screen: PanelContainer = %HatchingScreen
 @onready var inventory_screen: PanelContainer = %InventoryScreen
 @onready var index_screen: ColorRect = %IndexScreen
-@onready var gem_shop = %GemShop
+@onready var gem_tree_menu = %GemTreeMenu
 @onready var achievements_menu = %AchievementsMenu
 @onready var leaderboard_menu = %LeaderboardMenu
 @onready var workshop_menu = %WorkshopMenu
+@onready var prestige_menu = %PrestigeMenu
+@onready var prestige_tree_menu = %PrestigeTreeMenu
 @onready var pause_menu = %PauseMenu
 @onready var hatching_logic: Node = %HatchingLogic
 @onready var hatching_animation_scene: Node3D = %HatchingAnimation
@@ -41,7 +45,11 @@ func _ready():
 	hatching_screen.hatch_requested.connect(on_hatch_requested)
 	inventory_screen.close_requested.connect(func(): set_game_state("hatching"))
 	index_screen.close_requested.connect(index_screen.hide)
-	hatching_screen.get_node("%GemShopButton").pressed.connect(_open_menu.bind(gem_shop))
+	hatching_screen.get_node("%InventoryButton").pressed.connect(_toggle_inventory)
+	hatching_screen.get_node("%GemTreeButton").pressed.connect(_open_menu.bind(gem_tree_menu))
+	hatching_screen.get_node("%PrestigeButton").pressed.connect(_open_menu.bind(prestige_menu))
+	gem_tree_menu.prestige_tree_requested.connect(prestige_tree_menu.show)
+	prestige_menu.prestige_tree_requested.connect(prestige_tree_menu.show)
 	hatching_screen.get_node("%IndexButton").pressed.connect(_open_menu.bind(index_screen))
 	hatching_screen.get_node("%AchievementsButton").pressed.connect(_open_menu.bind(achievements_menu))
 	hatching_screen.get_node("%LeaderboardButton").pressed.connect(_open_menu.bind(leaderboard_menu))
@@ -55,6 +63,7 @@ func _ready():
 	pause_menu.get_node("OptionsMenu").graphic_settings_changed.connect(apply_quality_setting)
 	DataManager.gems_updated.connect(_update_hud_gems)
 	DataManager.upgrades_changed.connect(_on_upgrades_changed)
+	DataManager.prestige_changed.connect(_on_upgrades_changed)
 	DataManager.index_status_changed.connect(_update_index_button_notification)
 	DataManager.achievements_changed.connect(_update_achievements_button)
 	DataManager.message_emitted.connect(_show_toast)
@@ -66,6 +75,10 @@ func _ready():
 	apply_quality_setting(SaveManager.load_setting("display/quality_index", 2))
 	_on_upgrades_changed()
 	set_game_state("hatching")
+	var timer = Timer.new()
+	timer.autostart = true
+	timer.timeout.connect(_on_one_second_tick)
+	add_child(timer)
 
 # 🔹 Met à jour les éléments de l'UI qui changent à chaque frame, comme le compteur de pièces.
 func _process(_delta: float):
@@ -141,11 +154,11 @@ func on_return_to_main_menu():
 	SaveManager.save_options()
 	get_tree().change_scene_to_file("res://Scenes/Main_menu.tscn")
 
-# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière l'index, les succès, les classements ou l'Atelier.
+# 🔹 Ouvre ou ferme l'inventaire, sauf pendant une éclosion ou derrière un menu.
 func _toggle_inventory():
 	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled:
 		return
-	if index_screen.visible or achievements_menu.visible or leaderboard_menu.visible or workshop_menu.visible:
+	if _get_menus().any(func(menu): return menu.visible):
 		return
 	if inventory_screen.visible:
 		set_game_state("hatching")
@@ -158,9 +171,13 @@ func _open_menu(menu: Control):
 	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
 		menu.show()
 
-# 🔹 Indique si un menu est ouvert par-dessus les œufs (boutique, Atelier, index, succès, classements, auto-delete).
+# 🔹 Retourne les menus qui couvrent tout l'écran.
+func _get_menus() -> Array:
+	return [gem_tree_menu, prestige_menu, prestige_tree_menu, workshop_menu, index_screen, achievements_menu, leaderboard_menu]
+
+# 🔹 Indique si un menu est ouvert par-dessus les œufs, auto-delete compris.
 func _is_menu_open() -> bool:
-	return [gem_shop, workshop_menu, index_screen, achievements_menu, leaderboard_menu, hatching_screen.auto_delete_menu].any(func(menu): return menu.visible)
+	return hatching_screen.auto_delete_menu.visible or _get_menus().any(func(menu): return menu.visible)
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
@@ -181,10 +198,16 @@ func _show_auto_hatch_recap(recap: Dictionary):
 	if not pause_menu.visible:
 		get_viewport().gui_release_focus()
 
-# 🔹 Met à jour les éléments de jeu qui dépendent des améliorations permanentes.
+# 🔹 Met à jour les éléments de jeu qui dépendent du Gem Tree, de l'arbre de prestige et des rebirths.
 func _on_upgrades_changed():
 	hatching_logic.NumberOfEggMax = DataManager.get_hatch_max()
 	hatching_screen.setup(hatching_logic)
+	hatching_screen.get_node("%GemTreeBadge").visible = DataManager.has_affordable_node()
+
+# 🔹 Fait le prestige automatique s'il est prêt. Pendant un auto-hatch, HatchingLogic s'en charge entre deux ouvertures.
+func _on_one_second_tick():
+	if not hatching_logic.auto_hatch_enabled:
+		hatching_logic.prestige_if_ready()
 
 
 # --- Fonctions de Mise à Jour de l'UI et des Paramètres ---
@@ -221,11 +244,11 @@ func apply_quality_setting(index: int):
 			env.ssil_enabled = true
 			get_viewport().msaa_3d = Viewport.MSAA_4X
 
-# 🔹 Active ou désactive le rendu des SubViewports d'un nœud parent pour optimiser les performances.
+# 🔹 Active ou désactive le rendu des SubViewports d'un nœud parent pour optimiser les performances. Même actif, un aperçu hors de l'écran (bas de la liste des œufs) n'est pas rendu.
 func set_subviewport_rendering(parent_node: Node, is_enabled: bool):
 	if not parent_node:
 		return
-	var update_mode = SubViewport.UPDATE_ALWAYS if is_enabled else SubViewport.UPDATE_DISABLED
+	var update_mode = SubViewport.UPDATE_WHEN_VISIBLE if is_enabled else SubViewport.UPDATE_DISABLED
 	for viewport in parent_node.find_children("*", "SubViewport", true, false):
 		viewport.set_update_mode(update_mode)
 
@@ -252,6 +275,14 @@ func _create_toast():
 	_toast_label.add_theme_font_size_override("font_size", 28)
 	_toast_label.add_theme_color_override("font_outline_color", Color.BLACK)
 	_toast_label.add_theme_constant_override("outline_size", 8)
+	# Un fond sombre : le message reste lisible par-dessus le titre d'un menu.
+	var style = StyleBoxFlat.new()
+	style.bg_color = TOAST_BACKGROUND
+	style.set_corner_radius_all(10)
+	style.set_content_margin_all(8.0)
+	style.content_margin_left = 20.0
+	style.content_margin_right = 20.0
+	_toast_label.add_theme_stylebox_override("normal", style)
 	_toast_label.modulate.a = 0.0
 	toast_layer.add_child(_toast_label)
 	_toast_label.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
@@ -261,7 +292,7 @@ func _create_toast():
 	_toast_label.offset_top = 130.0
 	_toast_label.offset_bottom = 130.0
 
-# 🔹 Affiche un message court qui disparaît tout seul. Deux messages de la même image s'affichent l'un sous l'autre.
+# 🔹 Affiche un message court qui disparaît tout seul, plus tard s'il est long à lire. Deux messages de la même image s'affichent l'un sous l'autre.
 func _show_toast(text: String):
 	var frame = Engine.get_process_frames()
 	_toast_label.text = "%s\n%s" % [_toast_label.text, text] if frame == _toast_frame else text
@@ -270,5 +301,5 @@ func _show_toast(text: String):
 	if _toast_tween:
 		_toast_tween.kill()
 	_toast_tween = create_tween()
-	_toast_tween.tween_interval(TOAST_VISIBLE_DURATION)
+	_toast_tween.tween_interval(maxf(TOAST_VISIBLE_DURATION, TOAST_SECONDS_PER_LETTER * _toast_label.text.length()))
 	_toast_tween.tween_property(_toast_label, "modulate:a", 0.0, TOAST_FADE_DURATION)

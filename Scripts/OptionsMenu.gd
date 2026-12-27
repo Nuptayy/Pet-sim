@@ -6,6 +6,7 @@ signal back_pressed
 signal graphic_settings_changed(quality_index)
 
 # --- Constantes ---
+const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const DISPLAY_MODES = [
 	{"text": "Fenêtré", "mode": Window.MODE_WINDOWED},
 	{"text": "Fenêtré sans bordure", "mode": Window.MODE_FULLSCREEN},
@@ -166,7 +167,7 @@ func _show_used_luck():
 
 # 🔹 Écrit la part de luck choisie, et le multiplicateur que cela donne.
 func _show_luck_value(percent: int):
-	%LuckValueLabel.text = "%d%%  (x%.1f)" % [percent, DataManager.get_luck_boost_at(percent)]
+	%LuckValueLabel.text = "%d%%  (%s)" % [percent, NumberFormat.format_multiplier(DataManager.get_luck_boost_at(percent))]
 
 # 🔹 Retourne l'entrée de la liste qui correspond au mode réel de la fenêtre (agrandie ou réduite comptent comme fenêtré).
 func _get_display_mode_index(window_mode: int) -> int:

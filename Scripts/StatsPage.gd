@@ -34,15 +34,18 @@ func _refresh_if_visible():
 func _update_all_stats():
 	%TimePlayedLabel.text = NumberFormat.format_duration(DataManager.time_played)
 	%EggsHatchedLabel.text = str(DataManager.eggs_hatched)
-	%CurrentLuckLabel.text = "x%.2f" % DataManager.get_total_luck_boost()
+	%CurrentLuckLabel.text = NumberFormat.format_multiplier(DataManager.get_total_luck_boost())
 	if DataManager.luck_percent < 100:
 		%CurrentLuckLabel.text += "  (réglée à %d%%)" % DataManager.luck_percent
-	%HatchSpeedLabel.text = "x%.2f" % DataManager.get_total_speed_boost()
+	%SecretLuckLabel.text = NumberFormat.format_multiplier(DataManager.get_secret_luck_boost())
+	%HatchSpeedLabel.text = NumberFormat.format_multiplier(DataManager.get_total_speed_boost())
 	%CriticalChanceLabel.text = "%.1f%%" % (100.0 * DataManager.get_critical_chance())
 	%TotalCoinsLabel.text = NumberFormat.format_compact(DataManager.total_coins_earned)
 	%TotalGemsLabel.text = NumberFormat.format_compact(DataManager.total_gems_earned)
-	%CoinsPerSecondLabel.text = "%.2f/s" % DataManager.get_coins_per_second()
-	%GemsPerSecondLabel.text = "%.4f/s" % DataManager.get_gems_per_second()
+	%CoinsPerSecondLabel.text = "%s/s" % NumberFormat.format_gain(DataManager.get_coins_per_second())
+	%GemsPerSecondLabel.text = "%s/s" % NumberFormat.format_gain(DataManager.get_gems_per_second())
+	%PrestigesLabel.text = NumberFormat.format_exact(DataManager.prestiges)
+	%RebirthsLabel.text = "%d / %d" % [DataManager.rebirths, GameConfig.rebirth.costs.size()]
 	%IndexCompletionLabel.text = "%.2f%%" % DataManager.get_index_completion()
 	var finished_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
 	%FinishedEggsLabel.text = "%d / %d" % [finished_eggs.done, finished_eggs.total]

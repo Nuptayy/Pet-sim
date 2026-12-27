@@ -8,6 +8,8 @@ signal purchase_requested
 
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
+const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const TreeTexts = preload("res://Scripts/TreeTexts.gd")
 const ICON_SIZE = Vector2(48, 48)
 const MISSING_PET_COLOR = Color(1.0, 1.0, 1.0, 0.25)
 
@@ -52,8 +54,9 @@ func show_locked(is_for_sale: bool, is_waiting: bool):
 	%BuyButton.visible = is_for_sale
 	if is_for_sale:
 		var cost = DataManager.get_upgrade_cost("team_presets")
-		%BuyButton.text = "Acheter : %d Gems" % cost
-		%BuyButton.disabled = is_waiting or DataManager.gems < cost
+		var requirement = TreeTexts.get_requirement_text("team_presets")
+		%BuyButton.text = "Acheter : %s Gems" % NumberFormat.format_exact(cost) if requirement.is_empty() else requirement
+		%BuyButton.disabled = is_waiting or DataManager.gems < cost or not requirement.is_empty()
 
 
 # --- Méthodes Internes ---

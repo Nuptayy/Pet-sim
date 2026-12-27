@@ -7,6 +7,7 @@ signal slot_clicked(pet_instance)
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
+const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 
 # --- Références aux Nœuds ---
 @onready var icon_rect: TextureRect = %PetIcon
@@ -34,10 +35,10 @@ func setup(pet_instance_or_null):
 		disabled = true
 		return
 	disabled = false
-	var stats = _pet_instance.stats
-	tooltip_text = "%s\nCoins x%.1f  Luck x%.2f  Gems %.4f/s" % [
+	var stats = DataManager.get_real_stats(_pet_instance)
+	tooltip_text = "%s\nCoins +%s/s   Luck %s   Gems +%s/s" % [
 		GameConfig.get_pet_label(_pet_instance.base_name, _pet_instance.type.name),
-		stats.CoinBoost, stats.LuckBoost, stats.GemBoost
+		NumberFormat.format_gain(stats.CoinBoost), NumberFormat.format_bonus(stats.LuckBoost), NumberFormat.format_gain(stats.GemBoost)
 	]
 	SlotBadges.set_frame(self, GameConfig.get_rarity_color(_pet_instance.base_name))
 	icon_rect.texture = PetIconCache.get_icon(_pet_instance.base_name, _pet_instance.type)
