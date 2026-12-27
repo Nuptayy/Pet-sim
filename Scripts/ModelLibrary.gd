@@ -9,7 +9,7 @@ const PLACEHOLDER_MODEL = preload("res://Assets/Egg.glb")
 const EGG_SCENE = preload("res://Scenes/Egg.tscn")
 const BUILT_IN_MODELS = {
 	"cat": preload("res://Assets/Pets/cat/Cat.glb"),
-	"rabbit": preload("res://Assets/Pets/Rabbit/Untitled.glb"),
+	"rabbit": preload("res://Assets/Pets/Rabbit/Rabbit.glb"),
 	"bee": preload("res://Assets/Pets/bee/Bee.glb")
 }
 

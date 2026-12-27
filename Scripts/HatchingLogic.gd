@@ -10,7 +10,8 @@ signal auto_hatch_ended(recap)
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const Dust = preload("res://Scripts/Dust.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
-const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.55, 1.80, 2.10]
+# Un pet occupe la moitié de sa case : au-delà de 1.90, il passerait sur ses voisins.
+const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.50, 1.70, 1.90]
 const SHAKE_SHARE = 0.5
 const REVEAL_SHARE = 0.25
 const END_PAUSE_SHARE = 0.25
@@ -69,7 +70,7 @@ func _toggle_auto_hatch(egg_name: String):
 func _auto_hatch_loop(egg_name: String):
 	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}}
 	set_process(true)
-	while auto_hatch_enabled:
+	while auto_hatch_enabled and is_inside_tree():
 		if not is_hatching:
 			var result = await _start_hatch_sequence(egg_name, NumberOfEggMax, true)
 			if result.ok:
@@ -77,7 +78,7 @@ func _auto_hatch_loop(egg_name: String):
 			else:
 				auto_hatch_enabled = false
 				_auto_session.stop_reason = Backend.ERROR_MESSAGES.get(result.error, "")
-		if auto_hatch_enabled:
+		if auto_hatch_enabled and is_inside_tree():
 			await get_tree().process_frame
 	set_process(false)
 	animation_finished.emit()
@@ -173,13 +174,16 @@ func _play_hatch_animation():
 	var safe_speed = _get_safe_speed()
 	var shake_duration = SHAKE_SHARE * _get_cycle_duration()
 	var elapsed_time = 0.0
-	while elapsed_time < shake_duration:
+	# Le joueur peut quitter la partie pendant l'animation : hors de l'arbre, cette boucle ne finirait jamais.
+	while elapsed_time < shake_duration and is_inside_tree():
 		elapsed_time += get_process_delta_time()
 		var angle = sin(elapsed_time * 8.0) * 0.3
 		for instance in active_hatch_instances:
 			if is_instance_valid(instance.node):
 				instance.node.rotation.y = angle
 		await get_tree().process_frame
+	if not is_inside_tree():
+		return
 	for instance in active_hatch_instances:
 		if is_instance_valid(instance.node):
 			_reveal_pet(instance.node, instance.pet_data, safe_speed)
@@ -187,15 +191,12 @@ func _play_hatch_animation():
 
 # 🔹 Remplace un œuf par le modèle du pet tiré, avec son nom, son effet, l'annonce d'un critique et sa croix d'auto-delete.
 func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
-	var pet_scale = Vector3.ONE
 	if holder_node.get_child_count() > 0:
-		var egg_model_node = holder_node.get_child(0)
-		egg_model_node.visible = false
-		pet_scale = egg_model_node.scale
+		holder_node.get_child(0).visible = false
 	var pet_instance = PetVisuals.create_pet_model(pet_data.base_name, pet_data.type, PetVisuals.RENDER_LAYER_WORLD)
 	holder_node.add_child(pet_instance)
-	pet_instance.scale = pet_scale
-	pet_instance.position = Vector3.ZERO
+	# Un pet prend la place de son œuf : il a la même taille que lui.
+	pet_instance.scale = Vector3.ONE * _egg_local_size / PetVisuals.PET_SIZE
 	pet_instance.global_rotation = camera.global_rotation
 	_add_label(holder_node, GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name), -LABEL_DISTANCE_RATIO, Color.WHITE)
 	var is_critical = pet_data.count > 1
@@ -252,7 +253,8 @@ func _get_cycle_duration() -> float:
 
 # 🔹 Attend une durée en secondes.
 func _wait(duration: float):
-	await get_tree().create_timer(duration).timeout
+	if is_inside_tree():
+		await get_tree().create_timer(duration).timeout
 
 # 🔹 Retourne la taille du viewport dans les coordonnées utilisées par la caméra.
 func _get_view_size() -> Vector2:

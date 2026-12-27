@@ -3,6 +3,7 @@ extends Node
 
 # --- Constantes ---
 const ModelLibrary = preload("res://Scripts/ModelLibrary.gd")
+const GameFiles = preload("res://Scripts/GameFiles.gd")
 const REQUIRED_SECTIONS = {
 	"constants": TYPE_DICTIONARY,
 	"rarities": TYPE_ARRAY,
@@ -22,14 +23,14 @@ const TYPE_SHADERS = {
 	"Golden": "res://Shaders/golden_effect.gdshader",
 	"Rainbow": "res://Shaders/rainbow_effect.gdshader",
 	"Glitch": "res://Shaders/glitch_effect.gdshader",
-	"Virus": "res://Shaders/virus_effect.gdshader"
+	"Cosmic": "res://Shaders/cosmic_effect.gdshader"
 }
 # Couleur de chaque type dans les textes et les cadres. Un type inconnu du jeu est en blanc.
 const TYPE_COLORS = {
 	"Golden": Color("ffcc33"),
 	"Rainbow": Color("ff8ad8"),
 	"Glitch": Color("5dff6e"),
-	"Virus": Color("4fd8ff")
+	"Cosmic": Color("b58cff")
 }
 
 # --- Définitions Reçues du Serveur ---
@@ -80,13 +81,7 @@ func apply(config: Dictionary) -> bool:
 # 🔹 Indique si cette version du jeu est trop ancienne pour le serveur, et retient celle qu'il demande.
 func is_client_outdated(config: Dictionary) -> bool:
 	min_client_version = str(config.get("min_client_version", "0.0.0"))
-	var needed = min_client_version.split(".")
-	var current = get_client_version().split(".")
-	for i in range(needed.size()):
-		var current_part = current[i].to_int() if i < current.size() else 0
-		if current_part != needed[i].to_int():
-			return current_part < needed[i].to_int()
-	return false
+	return GameFiles.is_newer(min_client_version, get_client_version())
 
 # 🔹 Retourne la version du jeu, écrite dans les réglages du projet.
 func get_client_version() -> String:

@@ -25,7 +25,7 @@ static func get_deletion_gain(pet_name: String, type_name: String, count: int) -
 
 # --- Textes ---
 
-# 🔹 Écrit de la poussière, une ligne par œuf : « 24 Basic Dust, 6 Golden, 1 Virus ».
+# 🔹 Écrit de la poussière, une ligne par œuf : « 24 Basic Dust, 6 Golden, 1 Cosmic ».
 static func format(dust: Dictionary) -> String:
 	var lines = []
 	for egg_name in dust:

@@ -2,24 +2,23 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cjejoiljuhr25"
-path.s3tc="res://.godot/imported/Bee_Material Base Color.png-f49f0aae19b6442b8f61b2037a5331f6.s3tc.ctex"
+uid="uid://duqauvenyswme"
+path="res://.godot/imported/Rabbit_unnamed.png-11c621ebd30bd88bf56bef25f35dd50f.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 generator_parameters={
-"md5": "e67ac17fb00916d1bf6106383a31b072"
+"md5": "2c5599691093e2afd886569f9545db7a"
 }
 
 [deps]
 
-source_file="res://Assets/Pets/bee/Bee_Material Base Color.png"
-dest_files=["res://.godot/imported/Bee_Material Base Color.png-f49f0aae19b6442b8f61b2037a5331f6.s3tc.ctex"]
+source_file="res://Assets/Pets/OG/Rabbit_unnamed.png"
+dest_files=["res://.godot/imported/Rabbit_unnamed.png-11c621ebd30bd88bf56bef25f35dd50f.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
@@ -41,4 +40,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=0
+detect_3d/compress_to=1

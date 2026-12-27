@@ -10,22 +10,24 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 
 ## Playing
 
-Windows (64-bit) only for now, and there's nothing to install:
+Windows (64-bit) only for now:
 
-1. Download the zip from the [latest release](https://github.com/Nuptayy/Pet-sim/releases/latest).
-2. Extract it and run `egg openning simulator.exe`.
+1. Download `egg-opening-simulator-x.y.z-windows.zip` from the [latest release](https://github.com/Nuptayy/Pet-sim/releases/latest) (the two `update` files are for the game itself).
+2. Open it, run `Egg Opening Simulator.exe` and click *Installer*. The game gets its own folder and a shortcut on your desktop, no admin rights needed. You can also play without installing it.
 3. Create an account and open your first egg.
 
-Windows may show a "Windows protected your PC" warning because the game isn't signed: click *More info*, then *Run anyway*.
+Once installed, the game updates itself: when a new version is out, it downloads it from the releases of this repo, checks that it really comes from me, then restarts. To uninstall it, delete the shortcut and the `%LOCALAPPDATA%\Programs\Egg Opening Simulator` folder.
+
+Windows may show a "Windows protected your PC" warning the first time because the game has no (paid) Windows certificate: click *More info*, then *Run anyway*.
 
 ## What's in the game right now
 
 - **Eggs** : open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
-- **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Virus). Rarer types have a shader effect and better stats.
+- **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Cosmic). Rarer types have a shader effect and better stats.
 - **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
 - **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
-- **Dust and relics** : every egg you open and every pet you delete gives dust. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Virus.
+- **Dust and relics** : every egg you open and every pet you delete gives dust. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic.
 - **Gem shop** : permanent upgrades (team slots, saved teams, hatch amount, hatch speed, luck, coin multiplier, inventory size, offline rewards).
 - **Achievements** : tiers and one-off feats that give gems, a title to show off, and permanent luck for the hardest ones.
 - **Leaderboards** : eggs opened (all time and this week), rarest pet, coins, gems, playtime and more. Your username is always listed.
@@ -43,7 +45,7 @@ Windows may show a "Windows protected your PC" warning because the game isn't si
 | Basic Egg | 10 coins | Cat, Rabbit, Bee, Fox, Phoenix, Dragon, + 1 secret |
 | Mystic Egg | 2,500 coins | Owl, Wolf, Golem, Unicorn, Griffin, Hydra, + 1 secret |
 
-Only Cat, Rabbit and Bee have a real 3D model so far. Every other pet uses the egg model as a placeholder until I make (or find) proper ones. Eggs, pets, chances and prices all come from the server when the game starts, so new content (3D models included) shows up without downloading the game again.
+Every pet of the Basic Egg has its own 3D model. The ones from the Mystic Egg still use the egg model as a placeholder. Eggs, pets, chances and prices all come from the server when the game starts, so new content (3D models included) shows up without downloading the game again.
 
 ## Controls (PC)
 
@@ -84,6 +86,7 @@ Scenes/    Godot scenes (.tscn)
 Scripts/   GDScript (.gd)
 Shaders/   pet type effects (.gdshader)
 style/     UI style resources
+tools/     release script (not part of the game)
 ```
 
 ## Contributing

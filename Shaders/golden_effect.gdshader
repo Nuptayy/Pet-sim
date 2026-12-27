@@ -1,35 +1,26 @@
 // golden_effect.gdshader
-// Effet dore – unshaded pour etre independant de l'eclairage de la scene.
-// Simule un reflet metallique dore par animation UV sans PBR.
+// Dorure avec un reflet qui balaie le pet de haut en bas, et un autre, plus lent, sur le côté.
 shader_type spatial;
-render_mode blend_mix, unshaded;
+render_mode unshaded, depth_draw_never, shadows_disabled;
 
-uniform float shimmer_speed  : hint_range(0.5, 8.0)  = 3.0;
-uniform float shimmer_scale  : hint_range(1.0, 24.0) = 9.0;
-uniform float overlay_opacity: hint_range(0.0, 1.0)  = 0.62;
+#include "res://Shaders/pet_effect.gdshaderinc"
+
+const vec3 GOLD = vec3(0.905, 0.685, 0.0);
+const vec3 GOLD_BRIGHT = vec3(1.0, 0.97, 0.55);
+
+varying vec3 pet_position;
+
+void vertex() {
+	pet_position = get_pet_position(MODELVIEW_MATRIX, VERTEX);
+}
 
 void fragment() {
-	// --- Palette ---
-	vec3 gold_dark   = vec3(0.62, 0.40, 0.00);
-	vec3 gold_mid    = vec3(1.00, 0.78, 0.00);
-	vec3 gold_bright = vec3(1.00, 0.97, 0.55);
-
-	// --- Bande de shimmer principale (axe V) ---
-	float s1 = sin(UV.y * shimmer_scale + TIME * shimmer_speed);
-	s1 = pow(max(s1, 0.0), 3.0);
-
-	// --- Bande croisee (axe U, plus lente) ---
-	float s2 = sin(UV.x * shimmer_scale * 0.6 - TIME * shimmer_speed * 0.5);
-	s2 = pow(max(s2, 0.0), 5.0) * 0.45;
-
-	float shimmer = clamp(s1 + s2, 0.0, 1.0);
-
-	// --- Couleur : du dore sombre au reflet blanc-or ---
-	vec3 color = mix(gold_dark, gold_mid, 0.75);
-	color = mix(color, gold_bright, shimmer);
-
-	ALBEDO = color;
-
-	// Legere pulsation de l'opacite sur les reflets pour les faire "flasher"
-	ALPHA = clamp(overlay_opacity + shimmer * 0.22, 0.0, 1.0);
+	vec4 shown = textureLod(screen, SCREEN_UV, 0.0);
+	vec3 base = to_color(shown.rgb, OUTPUT_IS_SRGB);
+	float sweep = pow(max(sin((0.5 - pet_position.y / 2.8) * 9.0 + TIME * 3.0), 0.0), 3.0);
+	float side = pow(max(sin((0.5 + pet_position.x / 3.0) * 5.4 - TIME * 1.5), 0.0), 5.0) * 0.45;
+	float shimmer = clamp(sweep + side, 0.0, 1.0);
+	vec3 gold = mix(GOLD, GOLD_BRIGHT, shimmer);
+	ALBEDO = from_color(mix(base, gold, 0.62 + shimmer * 0.22), OUTPUT_IS_SRGB);
+	ALPHA = shown.a;
 }

@@ -9,6 +9,9 @@
 # Réglages d'export (peuvent contenir un keystore ou une clé de chiffrement)
 export_presets.cfg
 
+# Clé privée qui signe les mises à jour : elle reste hors du projet, ceci évite juste une erreur
+*.pem
+
 # Plugins éditeur locaux (non versionnés)
 /addons/
 

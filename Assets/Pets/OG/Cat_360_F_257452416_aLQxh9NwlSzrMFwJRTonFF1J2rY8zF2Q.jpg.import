@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dyd2cgstl2swl"
-path.s3tc="res://.godot/imported/Cat_photo-1570261777217-967ea50e1716.jpg-17a2e684d39a153d0835c5aabd2b3424.s3tc.ctex"
+uid="uid://byquga1kh0mau"
+path.s3tc="res://.godot/imported/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg-ca6dbe4f4ff06de5c159a778be9c9df6.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "b62b5d3ece49080ff50d69893e6c5d34"
+"md5": "1eb82d66e0fc622c8305576dffa966dc"
 }
 
 [deps]
 
-source_file="res://Assets/Pets/cat/Cat_photo-1570261777217-967ea50e1716.jpg"
-dest_files=["res://.godot/imported/Cat_photo-1570261777217-967ea50e1716.jpg-17a2e684d39a153d0835c5aabd2b3424.s3tc.ctex"]
+source_file="res://Assets/Pets/OG/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg"
+dest_files=["res://.godot/imported/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg-ca6dbe4f4ff06de5c159a778be9c9df6.s3tc.ctex"]
 
 [params]
 

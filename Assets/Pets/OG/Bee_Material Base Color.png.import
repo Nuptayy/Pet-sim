@@ -2,20 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://byquga1kh0mau"
-path.s3tc="res://.godot/imported/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg-840c9ea66469f064f4be9bce42ce0ab7.s3tc.ctex"
+uid="uid://cjejoiljuhr25"
+path.s3tc="res://.godot/imported/Bee_Material Base Color.png-7325dd3890439bb022e458fbda41a796.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "1eb82d66e0fc622c8305576dffa966dc"
+"md5": "e67ac17fb00916d1bf6106383a31b072"
 }
 
 [deps]
 
-source_file="res://Assets/Pets/cat/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg"
-dest_files=["res://.godot/imported/Cat_360_F_257452416_aLQxh9NwlSzrMFwJRTonFF1J2rY8zF2Q.jpg-840c9ea66469f064f4be9bce42ce0ab7.s3tc.ctex"]
+source_file="res://Assets/Pets/OG/Bee_Material Base Color.png"
+dest_files=["res://.godot/imported/Bee_Material Base Color.png-7325dd3890439bb022e458fbda41a796.s3tc.ctex"]
 
 [params]
 

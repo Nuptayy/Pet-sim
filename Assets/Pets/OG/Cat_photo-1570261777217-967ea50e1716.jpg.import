@@ -2,26 +2,28 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iovgy0txrg87"
-path.s3tc="res://.godot/imported/Untitled_unnamed.png-fe407d0ab928408a1d945401646fcf6e.s3tc.ctex"
+uid="uid://dyd2cgstl2swl"
+path.s3tc="res://.godot/imported/Cat_photo-1570261777217-967ea50e1716.jpg-12ac545f6e7a9b108f57b071686fedca.s3tc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "2c5599691093e2afd886569f9545db7a"
+"md5": "b62b5d3ece49080ff50d69893e6c5d34"
 }
 
 [deps]
 
-source_file="res://Assets/Pets/Rabbit/Untitled_unnamed.png"
-dest_files=["res://.godot/imported/Untitled_unnamed.png-fe407d0ab928408a1d945401646fcf6e.s3tc.ctex"]
+source_file="res://Assets/Pets/OG/Cat_photo-1570261777217-967ea50e1716.jpg"
+dest_files=["res://.godot/imported/Cat_photo-1570261777217-967ea50e1716.jpg-12ac545f6e7a9b108f57b071686fedca.s3tc.ctex"]
 
 [params]
 
 compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
@@ -29,6 +31,10 @@ mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false
