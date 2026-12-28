@@ -26,7 +26,7 @@ Windows may show a "Windows protected your PC" warning the first time because th
 - **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Cosmic). Rarer types have a shader effect and better stats.
 - **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
 - **Fusion** : 10 pets of the same type make 1 pet of the next type.
-- **Index** : keeps track of every pet you discovered, with rewards when you complete an egg. New finds get a badge, and secret pets never count against you.
+- **Index** : keeps track of every pet you discovered, type by type, with a reward when you complete an egg: gems, luck, rare type luck or secret luck. New finds get a badge, and secret pets never count against you.
 - **Secret pets** : absurdly rare, never lost, and as strong as a multiple of the best normal pet in your team, so they never get old.
 - **Dust and relics** : every egg you open and every pet you delete gives dust, one kind per pet type. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic.
 - **Gem Tree** : 14 linked permanent upgrades paid with gems (team slots, hatch amount, hatch speed, luck, secret luck, coins, gems, dust, inventory size, offline rewards...). Each one opens the next.

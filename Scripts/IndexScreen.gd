@@ -124,6 +124,7 @@ func _on_claim_reward_requested(egg_name: String, type_name: String, reward_pane
 	await Backend.claim_index_reward(egg_name, type_name)
 	if is_instance_valid(reward_panel):
 		reward_panel.refresh()
+	tab_container.get_tab_bar().queue_redraw()
 
 
 # --- Nouveautés ---
@@ -139,8 +140,8 @@ func _end_visit():
 		Backend.mark_index_seen(_seen_pets)
 		_seen_pets = {}
 
-# 🔹 Dessine un « ! » rouge dans le coin des onglets qui contiennent au moins une nouveauté. Dessiné par-dessus, il ne change
-# jamais la taille des onglets.
+# 🔹 Dessine un « ! » rouge dans le coin des onglets qui contiennent une nouveauté ou une récompense à réclamer. Dessiné par-dessus,
+# il ne change jamais la taille des onglets.
 func _draw_new_marks():
 	var tab_bar = tab_container.get_tab_bar()
 	for i in range(tab_container.get_tab_count()):
@@ -149,10 +150,12 @@ func _draw_new_marks():
 			var corner = Vector2(tab_rect.end.x - NEW_MARK_SIZE, tab_rect.position.y)
 			tab_bar.draw_texture_rect(NEW_MARK_TEXTURE, Rect2(corner, Vector2(NEW_MARK_SIZE, NEW_MARK_SIZE)), false)
 
-# 🔹 Indique si un onglet contient au moins une nouveauté, même s'il n'est pas encore rempli.
+# 🔹 Indique si un onglet contient une nouveauté ou une récompense à réclamer, même s'il n'est pas encore rempli.
 func has_new_mark(tab: int) -> bool:
+	if not is_own_index():
+		return false
 	var type_name = str(tab_container.get_tab_control(tab).name)
-	return _visited_index.is_empty() and DataManager.new_discoveries.values().any(func(types): return types.has(type_name))
+	return DataManager.has_index_reward_to_claim(type_name) or DataManager.new_discoveries.values().any(func(types): return types.has(type_name))
 
 
 # --- Méthodes Internes de Construction de l'UI ---

@@ -4,6 +4,9 @@ extends VBoxContainer
 # --- Signaux ---
 signal claim_requested(egg_name, type_name)
 
+# --- Constantes ---
+const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+
 # --- État ---
 var _egg_definition: Dictionary
 var _type_name: String
@@ -25,17 +28,19 @@ func setup(egg_def: Dictionary, type_name: String, shows_secret: bool):
 	%SecretHintLabel.visible = shows_secret
 	refresh()
 
-# 🔹 Met à jour la récompense et son bouton.
+# 🔹 Met à jour la récompense et son bouton, avec un « ! » quand elle attend d'être réclamée.
 func refresh():
+	var status = DataManager.get_index_status(_egg_definition.name, _type_name)
+	%ClaimBadge.visible = status == "ready_to_claim" and _egg_definition.rewards.has(_type_name)
 	if not _egg_definition.rewards.has(_type_name):
 		%RewardLabel.text = "Pas encore de récompense"
 		%ClaimButton.text = "Fini" if DataManager.is_egg_finished(_egg_definition, _type_name) else "À compléter"
 		%ClaimButton.disabled = true
 		return
 	%RewardLabel.text = "Récompense: %s" % _format_reward(_egg_definition.rewards[_type_name])
-	match DataManager.get_index_status(_egg_definition.name, _type_name):
+	match status:
 		"ready_to_claim":
-			%ClaimButton.text = "Réclamer !"
+			%ClaimButton.text = "Réclamer"
 			%ClaimButton.disabled = false
 		"claimed":
 			%ClaimButton.text = "Réclamé"
@@ -51,9 +56,13 @@ func refresh():
 func _format_reward(reward: Dictionary) -> String:
 	match reward.type:
 		"gems":
-			return "%d Gems" % reward.value
+			return "%s Gems" % NumberFormat.format_exact(reward.value)
 		"coins":
-			return "%d Coins" % reward.value
+			return "%s Coins" % NumberFormat.format_exact(reward.value)
 		"permanent_luck":
-			return "+%s%% Luck permanente" % str(snappedf(reward.value * 100.0, 0.01))
+			return "%s Luck permanente" % NumberFormat.format_bonus(reward.value)
+		"type_luck":
+			return "%s Type Luck" % NumberFormat.format_bonus(reward.value)
+		"secret_luck":
+			return "%s Secret Luck" % NumberFormat.format_bonus(reward.value)
 	return "%s %s" % [reward.value, reward.type.capitalize()]

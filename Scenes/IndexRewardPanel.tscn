@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://cg5xfsfwrj5ae"]
+[gd_scene load_steps=3 format=3 uid="uid://cg5xfsfwrj5ae"]
 
 [ext_resource type="Script" uid="uid://d3mvghwoi2ybw" path="res://Scripts/IndexRewardPanel.gd" id="1_0sqty"]
+[ext_resource type="Texture2D" path="res://Assets/UI/new_mark.svg" id="2_mark"]
 
 [node name="IndexRewardPanel" type="VBoxContainer"]
 offset_right = 268.0
@@ -24,3 +25,18 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 text = "Réclamer"
+
+[node name="ClaimBadge" type="TextureRect" parent="ClaimButton"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -20.0
+offset_top = -8.0
+offset_bottom = 12.0
+grow_horizontal = 0
+mouse_filter = 2
+texture = ExtResource("2_mark")
+expand_mode = 1

@@ -355,11 +355,11 @@ func set_index_status(egg_name: String, type_name: String, status: String):
 	egg_index_status[egg_name][type_name] = status
 	index_status_changed.emit()
 
-# 🔹 Indique si au moins une récompense d'index attend d'être réclamée.
-func has_index_reward_to_claim() -> bool:
+# 🔹 Indique si au moins une récompense d'index attend d'être réclamée, dans un type ou dans n'importe lequel (vide).
+func has_index_reward_to_claim(wanted_type: String = "") -> bool:
 	for egg_def in GameConfig.egg_definitions:
 		for type_name in egg_def.rewards:
-			if get_index_status(egg_def.name, type_name) == "ready_to_claim":
+			if wanted_type in ["", type_name] and get_index_status(egg_def.name, type_name) == "ready_to_claim":
 				return true
 	return false
 
@@ -380,22 +380,22 @@ func get_type_label(type_name: String) -> String:
 func get_type_label_color(type_name: String) -> Color:
 	return GameConfig.get_type_color(type_name) if type_name in get_discovered_types() else HIDDEN_TYPE_COLOR
 
-# 🔹 Pourcentage d'espèces découvertes, dans n'importe quel type. Les pets secrets ne comptent pas.
+# 🔹 Pourcentage de l'index complété : chaque pet compte une fois par type. Les pets secrets ne comptent pas.
 func get_index_completion(index: Dictionary = get_own_index()) -> float:
 	var total = 0
 	var found = 0
 	for egg_def in GameConfig.egg_definitions:
 		for pet_in_egg in egg_def.pets:
-			if not pet_in_egg.name in egg_def.secret_pets:
+			if pet_in_egg.name in egg_def.secret_pets:
+				continue
+			for type_name in get_all_types():
 				total += 1
-				found += int(index.pets.has(pet_in_egg.name))
+				found += int(is_discovered(pet_in_egg.name, type_name, index))
 	return 0.0 if total == 0 else 100.0 * found / total
 
-# 🔹 Indique si un œuf est fini dans un type : tous ses pets non secrets sont découverts, qu'il ait une récompense ou non.
-# Une récompense débloquée le reste, même si l'œuf reçoit un nouveau pet plus tard.
+# 🔹 Indique si un œuf est fini dans un type : tous ses pets non secrets sont découverts, qu'il ait une récompense ou non. Une
+# récompense débloquée le reste si l'œuf reçoit un nouveau pet, mais il n'est plus fini.
 func is_egg_finished(egg_def: Dictionary, type_name: String, index: Dictionary = get_own_index()) -> bool:
-	if get_index_status(egg_def.name, type_name, index) != "not_completed":
-		return true
 	return egg_def.pets.all(func(pet): return pet.name in egg_def.secret_pets or is_discovered(pet.name, type_name, index))
 
 # 🔹 Compte les œufs finis {done, total} dans des types. Chaque œuf compte une fois par type, même sans récompense.
