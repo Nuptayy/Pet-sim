@@ -67,11 +67,6 @@ layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
 
-[node name="AutoDeleteMenu" parent="CenterContainer" unique_id=524376532 instance=ExtResource("2_r5ssx")]
-unique_name_in_owner = true
-visible = false
-layout_mode = 2
-
 [node name="VBoxContainer" type="VBoxContainer" parent="." unique_id=572632132]
 layout_mode = 2
 size_flags_horizontal = 0
@@ -172,3 +167,8 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 8
 size_flags_vertical = 8
+
+[node name="AutoDeleteMenu" parent="." unique_id=524376532 instance=ExtResource("2_r5ssx")]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2

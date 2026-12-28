@@ -1,5 +1,5 @@
 # TeamPresetsMenu.gd
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const ROW_SCENE = preload("res://Scenes/TeamPresetRow.tscn")

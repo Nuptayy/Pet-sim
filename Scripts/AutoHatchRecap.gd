@@ -1,5 +1,5 @@
 # AutoHatchRecap.gd
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const PET_SLOT_SCENE = preload("res://Scenes/PetSlot.tscn")
@@ -12,7 +12,7 @@ const CELL_WIDTH = 180.0
 
 # 🔹 Connecte le bouton de fermeture.
 func _ready():
-	%CloseButton.pressed.connect(queue_free)
+	%CloseButton.pressed.connect(close)
 
 # 🔹 Garde le clavier : Entrée ferme le récap, et aucun raccourci du jeu ne passe derrière. Pendant une coupure
 # du serveur, le récap est caché : les touches vont à l'écran de coupure.
@@ -21,10 +21,14 @@ func _input(event: InputEvent):
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed("ui_accept"):
-		queue_free()
+		close()
 
 
 # --- Méthodes Publiques ---
+
+# 🔹 Ferme le récap pour de bon.
+func close():
+	queue_free()
 
 # 🔹 Affiche le récap d'une session d'auto-hatch (best_groups : groupes de pets identiques, du plus rare au moins rare ;
 # dust : poussière gagnée ; prestiges et points : ceux du prestige automatique).

@@ -35,6 +35,8 @@ var auto_hatch_enabled: bool = false
 var active_hatch_instances: Array[Dictionary] = []
 var _egg_local_size: float = 1.0
 var _auto_session: Dictionary = {}
+# Ouverture à la main envoyée au serveur, tant qu'il n'a pas répondu : {egg, count}.
+var _requested_hatch: Dictionary = {}
 var _is_prestiging: bool = false
 
 # --- Références Externes (fournies par main.gd) ---
@@ -67,31 +69,36 @@ func on_hatch_requested(egg_name: String, count: int):
 func _toggle_auto_hatch(egg_name: String):
 	auto_hatch_enabled = not auto_hatch_enabled
 	if auto_hatch_enabled:
+		_auto_session = {"egg": egg_name, "seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}, "prestiges": 0, "points": 0}
 		_auto_hatch_loop(egg_name)
 
 # 🔹 Enchaîne les éclosions tant que l'auto-hatch est actif, puis rend la main à l'interface, avec un récap si la session a duré.
 func _auto_hatch_loop(egg_name: String):
-	_auto_session = {"seconds": 0.0, "eggs": 0, "groups": {}, "stop_reason": "", "dust": {}, "prestiges": 0, "points": 0}
+	var is_game_over = false
 	set_process(true)
 	while auto_hatch_enabled and is_inside_tree():
 		if not is_hatching:
 			await prestige_if_ready()
 			var egg_to_open = _choose_auto_egg(egg_name)
-			if egg_to_open.is_empty():
+			var count = _get_payable_count(egg_to_open)
+			# Le prestige automatique vide les Coins : l'auto-hatch attend au lieu de s'arrêter.
+			if count == 0 and "auto_prestige" in DataManager.comforts:
 				await _wait(COIN_CHECK_SECONDS)
 				continue
-			var result = await _start_hatch_sequence(egg_to_open, NumberOfEggMax, true)
+			# Sans de quoi payer un seul œuf, il en demande un quand même : le refus du serveur l'arrête et dit pourquoi.
+			var result = await _start_hatch_sequence(egg_to_open, maxi(1, count), true)
 			if result.ok:
 				_add_to_auto_session(result)
 			else:
 				auto_hatch_enabled = false
+				is_game_over = result.error == "not_playing"
 				_auto_session.stop_reason = Backend.ERROR_MESSAGES.get(result.error, "")
 		if auto_hatch_enabled and is_inside_tree():
 			await get_tree().process_frame
 	set_process(false)
 	animation_finished.emit()
-	# Hors de l'arbre : le joueur a quitté la partie, il n'y a plus d'écran pour le récap.
-	if is_inside_tree() and _auto_session.seconds >= GameConfig.AUTO_HATCH_RECAP_MIN_SECONDS:
+	# Pas de récap si la partie s'est arrêtée : le joueur l'a quittée, ou une nouvelle version sort et la session reprendra après.
+	if is_inside_tree() and not is_game_over and _auto_session.seconds >= GameConfig.AUTO_HATCH_RECAP_MIN_SECONDS:
 		auto_hatch_ended.emit(_create_auto_hatch_recap())
 
 # 🔹 Demande une éclosion au backend, joue l'animation des pets obtenus, puis retourne la réponse du backend.
@@ -99,7 +106,9 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 	if is_hatching:
 		return {"ok": false, "error": "already_hatching"}
 	is_hatching = true
+	_requested_hatch = {} if from_auto_hatch else {"egg": egg_name, "count": requested_count}
 	var result = await Backend.hatch(egg_name, requested_count)
+	_requested_hatch = {}
 	if not result.ok:
 		is_hatching = false
 		return result
@@ -113,6 +122,40 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 	if not from_auto_hatch:
 		animation_finished.emit()
 	return result
+
+
+# --- Reprise après une Mise à Jour ---
+
+# 🔹 Retourne la session d'auto-hatch en cours, ou celle du dernier récap, avec seulement le nombre de pets par sorte.
+func get_auto_session() -> Dictionary:
+	var session = _auto_session.duplicate()
+	session.groups = {}
+	for kind_key in _auto_session.groups:
+		session.groups[kind_key] = _auto_session.groups[kind_key].count
+	return session
+
+# 🔹 Retourne l'ouverture à la main que le serveur n'a pas encore faite : {egg, count}, ou un dictionnaire vide.
+func get_requested_hatch() -> Dictionary:
+	return _requested_hatch
+
+# 🔹 Reprend un auto-hatch interrompu, avec son récap là où il en était. S'il était déjà fini, ou si son œuf n'est plus ouvert,
+# montre ce récap.
+func resume_auto_session(session: Dictionary, is_running: bool):
+	_auto_session = {
+		"egg": session.egg, "seconds": float(session.seconds), "eggs": int(session.eggs), "groups": {},
+		"stop_reason": session.stop_reason, "dust": session.dust, "prestiges": int(session.prestiges), "points": int(session.points)
+	}
+	for kind_key in session.groups:
+		var kind = kind_key.split("_")
+		if GameConfig.pet_definitions.has(kind[0]) and not GameConfig.get_type_by_name(kind[1]).is_empty():
+			var pet = {"base_name": kind[0], "type": GameConfig.get_type_by_name(kind[1])}
+			_auto_session.groups[kind_key] = {"key": kind_key, "data": pet, "count": int(session.groups[kind_key])}
+	var egg_def = GameConfig.get_egg_definition(session.egg)
+	if is_running and not egg_def.is_empty() and DataManager.is_egg_open(egg_def):
+		auto_hatch_enabled = true
+		_auto_hatch_loop(session.egg)
+	else:
+		auto_hatch_ended.emit(_create_auto_hatch_recap())
 
 
 # --- Prestige Automatique ---
@@ -132,16 +175,22 @@ func prestige_if_ready():
 		_auto_session.points += int(result.points)
 
 # 🔹 Choisit l'œuf suivant de l'auto-hatch : toujours celui du joueur, sauf avec le prestige automatique, qui vide les Coins. C'est
-# alors le plus cher qu'il peut payer, sans dépasser le sien, ou aucun (vide) : l'auto-hatch attend au lieu de s'arrêter.
+# alors le plus cher dont il peut payer une ouverture complète, sans dépasser le sien, ou à défaut le moins cher.
 func _choose_auto_egg(egg_name: String) -> String:
 	if not "auto_prestige" in DataManager.comforts:
 		return egg_name
-	var best_egg = {"name": "", "cost": 0}
 	var highest_cost = GameConfig.get_egg_definition(egg_name).cost
-	for egg_def in GameConfig.egg_definitions:
-		if DataManager.is_egg_open(egg_def) and egg_def.cost <= highest_cost and egg_def.cost * NumberOfEggMax <= DataManager.coins and egg_def.cost > best_egg.cost:
+	var eggs = GameConfig.egg_definitions.filter(func(egg): return DataManager.is_egg_open(egg) and egg.cost <= highest_cost)
+	eggs.sort_custom(func(a, b): return a.cost < b.cost)
+	var best_egg = eggs[0]
+	for egg_def in eggs:
+		if egg_def.cost * NumberOfEggMax <= DataManager.coins:
 			best_egg = egg_def
 	return best_egg.name
+
+# 🔹 Retourne combien d'œufs l'auto-hatch peut ouvrir : autant que les Coins le permettent, sans dépasser le maximum du joueur.
+func _get_payable_count(egg_name: String) -> int:
+	return floori(minf(NumberOfEggMax, DataManager.coins / GameConfig.get_egg_definition(egg_name).cost))
 
 
 # --- Récap de l'Auto-Hatch ---

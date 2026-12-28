@@ -3,10 +3,14 @@ extends Node
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Activity = preload("res://Scripts/Activity.gd")
+const OverlayMenu = preload("res://Scripts/OverlayMenu.gd")
 const AUTO_HATCH_RECAP_SCENE = preload("res://Scenes/AutoHatchRecap.tscn")
 const TOAST_VISIBLE_DURATION = 1.5
 const TOAST_SECONDS_PER_LETTER = 0.045
 const TOAST_BACKGROUND = Color(0.0, 0.0, 0.0, 0.8)
+const RESUMED_MESSAGE = "Mise à jour terminée : tu reprends où tu en étais."
+const RECAP_NAME = "AutoHatchRecap"
 const TOAST_FADE_DURATION = 0.5
 
 # --- Références aux Nœuds ---
@@ -44,7 +48,6 @@ func _ready():
 	pause_menu.return_to_main_menu.connect(on_return_to_main_menu)
 	hatching_screen.hatch_requested.connect(on_hatch_requested)
 	inventory_screen.close_requested.connect(func(): set_game_state("hatching"))
-	index_screen.close_requested.connect(index_screen.hide)
 	hatching_screen.get_node("%InventoryButton").pressed.connect(_toggle_inventory)
 	hatching_screen.get_node("%GemTreeButton").pressed.connect(_open_menu.bind(gem_tree_menu))
 	hatching_screen.get_node("%PrestigeButton").pressed.connect(_open_menu.bind(prestige_menu))
@@ -79,6 +82,9 @@ func _ready():
 	timer.autostart = true
 	timer.timeout.connect(_on_one_second_tick)
 	add_child(timer)
+	if not Activity.get_current().is_empty():
+		_resume(Activity.get_current())
+		Activity.forget()
 
 # 🔹 Met à jour les éléments de l'UI qui changent à chaque frame, comme le compteur de pièces.
 func _process(_delta: float):
@@ -89,9 +95,10 @@ func _input(event: InputEvent):
 	if not Backend.get_connection_trouble().is_empty():
 		return
 	if event.is_action_pressed("pause"):
-		toggle_pause_menu()
+		_go_back()
 		return
-	if pause_menu.visible:
+	# Une lettre écrite dans une recherche n'est pas un raccourci.
+	if pause_menu.visible or get_viewport().gui_get_focus_owner() is LineEdit:
 		return
 	if event.is_action_pressed("toggle_inventory"):
 		_toggle_inventory()
@@ -110,6 +117,48 @@ func _input(event: InputEvent):
 		on_hatch_requested(selected_egg, hatching_logic.NumberOfEggMax)
 	elif event.is_action_pressed("toggle_auto"):
 		on_hatch_requested(selected_egg, -1)
+
+
+# --- Reprise après une Mise à Jour ---
+
+# 🔹 Décrit ce que fait le joueur : l'inventaire, les menus ouverts et l'ouverture en cours. Backend le demande quand le jeu doit se
+# recharger ou se mettre à jour, et _resume l'y remet ensuite.
+func get_activity() -> Dictionary:
+	var is_auto_hatching = hatching_logic.auto_hatch_enabled
+	var is_recap_open = $UILayer.has_node(RECAP_NAME)
+	return {
+		"inventory": inventory_screen.get_view() if inventory_screen.visible else null,
+		"menus": _get_reopenable_menus().filter(func(menu): return menu.visible).map(func(menu): return str(menu.name)),
+		"auto_delete_egg": hatching_screen.auto_delete_menu.current_egg_name if hatching_screen.auto_delete_menu.is_visible_in_tree() else "",
+		"pause_page": pause_menu.get_open_page(),
+		"auto_session": hatching_logic.get_auto_session() if is_auto_hatching or is_recap_open else {},
+		"is_auto_hatching": is_auto_hatching,
+		"hatch": hatching_logic.get_requested_hatch()
+	}
+
+# 🔹 Remet le joueur où il était. Une activité écrite par une version plus ancienne du jeu peut ne pas tout contenir.
+func _resume(activity: Dictionary):
+	if activity.get("inventory") != null:
+		set_game_state("inventory")
+		inventory_screen.set_view(activity.inventory)
+	for menu in _get_reopenable_menus():
+		if str(menu.name) in activity.get("menus", []):
+			menu.show()
+	if not GameConfig.get_egg_definition(activity.get("auto_delete_egg", "")).is_empty():
+		hatching_screen.auto_delete_menu.open_for_egg(activity.auto_delete_egg)
+	if not activity.get("auto_session", {}).is_empty():
+		hatching_logic.resume_auto_session(activity.auto_session, activity.is_auto_hatching)
+	elif not activity.get("hatch", {}).is_empty():
+		on_hatch_requested(activity.hatch.egg, int(activity.hatch.count))
+	if not activity.get("pause_page", "").is_empty():
+		toggle_pause_menu()
+		pause_menu.open_page(activity.pause_page)
+	DataManager.notify(RESUMED_MESSAGE)
+
+# 🔹 Retourne les menus qui se rouvrent tels quels. L'index d'un autre joueur s'ouvre depuis son profil : le menu des classements suffit.
+func _get_reopenable_menus() -> Array:
+	var menus = [gem_tree_menu, prestige_menu, prestige_tree_menu, workshop_menu, achievements_menu, leaderboard_menu]
+	return menus + [index_screen] if index_screen.is_own_index() else menus
 
 
 # --- Gestion de l'État du Jeu et du Menu ---
@@ -138,11 +187,23 @@ func set_game_state(state_name: String):
 			set_subviewport_rendering(hatching_screen, false)
 			set_subviewport_rendering(inventory_screen, false)
 
+# 🔹 Échap ferme ce qui est ouvert devant : une page du menu d'Échap, un menu, puis l'inventaire. Devant les œufs ou pendant une
+# ouverture, il n'y a rien à fermer : il ouvre le menu d'Échap.
+func _go_back():
+	var open_menus = _get_open_menus()
+	if pause_menu.visible:
+		pause_menu.go_back()
+	elif not open_menus.is_empty():
+		open_menus.back().close()
+	elif inventory_screen.visible:
+		set_game_state("hatching")
+	else:
+		toggle_pause_menu()
+
 # 🔹 Ouvre ou ferme le menu d'Échap par-dessus le jeu, qui continue. Le clavier n'agit plus sur les écrans de derrière.
 func toggle_pause_menu():
 	var is_open = not pause_menu.visible
 	pause_menu.set_open(is_open)
-	leaderboard_menu.is_behind_pause_menu = is_open
 	get_viewport().gui_release_focus()
 	for screen in $UILayer.get_children():
 		screen.set_process_input(not is_open)
@@ -158,33 +219,26 @@ func on_return_to_main_menu():
 func _toggle_inventory():
 	if hatching_logic.is_hatching or hatching_logic.auto_hatch_enabled:
 		return
-	if _get_menus().any(func(menu): return menu.visible):
-		return
 	if inventory_screen.visible:
 		set_game_state("hatching")
-	else:
+	elif _get_open_menus().is_empty():
 		set_game_state("inventory")
-
 
 # 🔹 Ouvre un menu par-dessus les œufs, sauf si une éclosion vient d'être demandée : elle se jouerait derrière.
 func _open_menu(menu: Control):
 	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
 		menu.show()
 
-# 🔹 Retourne les menus qui couvrent tout l'écran.
-func _get_menus() -> Array:
-	return [gem_tree_menu, prestige_menu, prestige_tree_menu, workshop_menu, index_screen, achievements_menu, leaderboard_menu]
-
-# 🔹 Indique si un menu est ouvert par-dessus les œufs, auto-delete compris.
-func _is_menu_open() -> bool:
-	return hatching_screen.auto_delete_menu.visible or _get_menus().any(func(menu): return menu.visible)
+# 🔹 Retourne les menus ouverts, de celui du fond à celui de devant : les nœuds d'un groupe sont dans l'ordre où ils se dessinent.
+func _get_open_menus() -> Array:
+	return get_tree().get_nodes_in_group(OverlayMenu.GROUP).filter(func(menu): return menu.is_visible_in_tree())
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
 # 🔹 Reçoit et transmet les demandes d'éclosion au système de logique, sauf si un menu est ouvert par-dessus les œufs.
 func on_hatch_requested(egg_name: String, count: int):
-	if hatching_logic.is_hatching or _is_menu_open():
+	if hatching_logic.is_hatching or not _get_open_menus().is_empty():
 		return
 	hatching_logic.on_hatch_requested(egg_name, count)
 
@@ -192,6 +246,7 @@ func on_hatch_requested(egg_name: String, count: int):
 # Si le menu d'Échap est ouvert, il garde le clavier et le récap attend derrière.
 func _show_auto_hatch_recap(recap: Dictionary):
 	var recap_screen = AUTO_HATCH_RECAP_SCENE.instantiate()
+	recap_screen.name = RECAP_NAME
 	$UILayer.add_child(recap_screen)
 	recap_screen.setup(recap)
 	recap_screen.set_process_input(not pause_menu.visible)

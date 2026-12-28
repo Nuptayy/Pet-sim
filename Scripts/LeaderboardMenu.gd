@@ -1,5 +1,5 @@
 # LeaderboardMenu.gd
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Signaux ---
 signal index_requested(pseudo, index)
@@ -11,8 +11,9 @@ const OtherPets = preload("res://Scripts/OtherPets.gd")
 const ROW_SCENE = preload("res://Scenes/PlayerRow.tscn")
 const ONLINE_LIST = "online"
 const ONLINE_DESCRIPTION = "Les joueurs qui ont le jeu ouvert en ce moment"
-# Le serveur recalcule ses classements au plus toutes les 30 secondes.
+# Le serveur recalcule ses classements au plus toutes les 30 secondes. La liste des connectés suit les arrivées et les départs.
 const REFRESH_INTERVAL = 30.0
+const ONLINE_REFRESH_INTERVAL = 5.0
 # Plus court qu'une seconde : le compte à rebours n'en saute aucune.
 const COUNTDOWN_INTERVAL = 0.25
 const PROFILE_ERRORS = {
@@ -21,10 +22,10 @@ const PROFILE_ERRORS = {
 }
 
 # --- État ---
-# Le menu d'Échap est ouvert par-dessus : un profil qui arrive ne lui prend pas le clavier.
-var is_behind_pause_menu: bool = false
 var _shown_list: String = ""
+var _shown_answer: Dictionary = {}
 var _is_opening_profile: bool = false
+var _refresh_timer: Timer
 # Heure de la remise à zéro du classement ouvert, sur l'horloge du jeu ; 0 : il n'est jamais remis à zéro.
 var _resets_at_ms: int = 0
 
@@ -44,11 +45,9 @@ func _ready():
 	%ListButtons.add_child(HSeparator.new())
 	_add_list_button(group, ONLINE_LIST, "Joueurs connectés")
 	visibility_changed.connect(_on_visibility_changed)
-	var timer = Timer.new()
-	timer.wait_time = REFRESH_INTERVAL
-	timer.autostart = true
-	timer.timeout.connect(_refresh)
-	add_child(timer)
+	_refresh_timer = Timer.new()
+	_refresh_timer.timeout.connect(_refresh)
+	add_child(_refresh_timer)
 	var countdown_timer = Timer.new()
 	countdown_timer.wait_time = COUNTDOWN_INTERVAL
 	countdown_timer.autostart = true
@@ -74,6 +73,7 @@ func _on_list_chosen(is_pressed: bool, list_id: String):
 	if not is_pressed:
 		return
 	_shown_list = list_id
+	_refresh_timer.start(ONLINE_REFRESH_INTERVAL if list_id == ONLINE_LIST else REFRESH_INTERVAL)
 	_clear_list()
 	%DescriptionLabel.text = ONLINE_DESCRIPTION if list_id == ONLINE_LIST else GameConfig.leaderboards[list_id].description
 	%StatusLabel.text = "Un instant..."
@@ -91,7 +91,8 @@ func _add_list_button(group: ButtonGroup, list_id: String, text: String):
 	button.toggled.connect(_on_list_chosen.bind(list_id))
 	%ListButtons.add_child(button)
 
-# 🔹 Demande la liste ouverte au serveur, si le menu est visible. Une réponse arrivée après un changement de liste est ignorée.
+# 🔹 Demande la liste ouverte au serveur, si le menu est visible. Une réponse arrivée après un changement de liste est ignorée, et
+# une réponse identique ne refait pas les lignes sous la souris du joueur.
 func _refresh():
 	if not is_visible_in_tree():
 		return
@@ -101,8 +102,12 @@ func _refresh():
 		return
 	if not answer.ok:
 		%StatusLabel.text = "Impossible de charger cette liste, réessaie plus tard."
+		_shown_answer = {}
+		return
+	if answer == _shown_answer:
 		return
 	_clear_list()
+	_shown_answer = answer
 	if list_id == ONLINE_LIST:
 		_show_online_players(answer)
 	else:
@@ -112,6 +117,7 @@ func _refresh():
 func _clear_list():
 	PetVisuals.clear_children(%RowList)
 	PetVisuals.clear_children(%MyRow)
+	_shown_answer = {}
 	_resets_at_ms = 0
 	_update_countdown()
 
@@ -210,6 +216,6 @@ func _open_profile(pseudo: String):
 	if not is_visible_in_tree():
 		return
 	if answer.ok:
-		%PlayerProfile.open(answer.profile, not is_behind_pause_menu)
+		%PlayerProfile.open(answer.profile)
 	else:
 		DataManager.notify(PROFILE_ERRORS.get(answer.error, "Impossible d'ouvrir ce profil, réessaie plus tard."))

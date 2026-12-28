@@ -18,6 +18,11 @@ func _ready():
 	options_menu.back_pressed.connect(_on_submenu_back_pressed)
 	account_menu.back_pressed.connect(_on_submenu_back_pressed)
 
+# 🔹 Échap revient d'un sous-menu aux boutons principaux.
+func _input(event: InputEvent):
+	if event.is_action_pressed("pause") and not main_buttons.visible:
+		_on_submenu_back_pressed()
+
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
 

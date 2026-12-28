@@ -1,7 +1,7 @@
 # PrestigeTreeMenu.gd
 # L'arbre de prestige, payé en points : des étages de nodes séparés par des murs, de bas en haut, et le rebirth tout en haut.
 # Un node est rangé par sa place Vector2i(étage, rang), rang 0 pour le mur de l'étage.
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")

@@ -4,9 +4,13 @@ extends Control
 # --- Constantes ---
 const GameFiles = preload("res://Scripts/GameFiles.gd")
 const Updater = preload("res://Scripts/Updater.gd")
+const Activity = preload("res://Scripts/Activity.gd")
 const MAIN_MENU_PATH = "res://Scenes/Main_menu.tscn"
+const GAME_PATH = "res://Scenes/Main.tscn"
 const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
 const SECOND_WINDOW_SECONDS = 3.0
+# Le temps que l'autre fenêtre s'ouvre avant que celle-ci se ferme : le jeu ne disparaît pas de l'écran.
+const RELAUNCH_SECONDS = 2.0
 
 # --- État Partagé ---
 static var _is_launched: bool = false
@@ -34,12 +38,13 @@ func _ready():
 		return
 	if GameFiles.is_installed_game():
 		GameFiles.delete_leftovers(OS.get_executable_path())
+	Activity.read_previous_window(not GameFiles.get_updated_version().is_empty())
 	_start()
 
 
 # --- Lancement ---
 
-# 🔹 Charge la configuration puis la partie, et ouvre le menu principal ou l'écran de connexion.
+# 🔹 Charge la configuration puis la partie, et ouvre le menu principal, la partie qu'une mise à jour a interrompue, ou l'écran de connexion.
 func _start():
 	_hide_buttons()
 	var result = await Backend.connect_to_server(_show_step)
@@ -47,8 +52,9 @@ func _start():
 		_show_step("Chargement de la partie...")
 		result = await Backend.load_game()
 	if result.ok:
-		get_tree().change_scene_to_file(MAIN_MENU_PATH)
+		get_tree().change_scene_to_file(MAIN_MENU_PATH if Activity.get_current().is_empty() else GAME_PATH)
 	elif result.error == "login_required":
+		Activity.forget()
 		get_tree().change_scene_to_file(LOGIN_SCENE_PATH)
 	elif result.error in ["config_changed", "login_changed"]:
 		_start()
@@ -136,7 +142,12 @@ func _update():
 
 # 🔹 Ouvre le jeu installé et ferme celui-ci. updated_version : la version qui vient d'être installée, après une mise à jour.
 func _relaunch(exe_path: String, updated_version: String = ""):
+	_hide_buttons()
+	_show_step("Redémarrage du jeu...")
+	# Avant de lancer l'autre fenêtre : elle s'ouvre avec la même taille.
+	SaveManager.save_options()
 	if GameFiles.launch(exe_path, updated_version):
+		await get_tree().create_timer(RELAUNCH_SECONDS).timeout
 		Backend.quit()
 		return
 	_show_step("Le jeu est prêt : ferme cette fenêtre, puis lance-le depuis ton bureau.")

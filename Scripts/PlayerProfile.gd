@@ -1,5 +1,5 @@
 # PlayerProfile.gd
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Signaux ---
 signal index_requested(pseudo, index)
@@ -25,8 +25,8 @@ func _ready():
 
 # --- Méthodes Publiques ---
 
-# 🔹 Affiche le profil d'un joueur envoyé par le serveur, et prend le clavier s'il est libre (sans montrer de contour).
-func open(profile: Dictionary, takes_keyboard: bool):
+# 🔹 Affiche le profil d'un joueur envoyé par le serveur, et prend le clavier (sans montrer de contour).
+func open(profile: Dictionary):
 	_pseudo = profile.pseudo
 	_index = {"pets": {}, "rewards": profile.index_rewards}
 	for pet_name in profile.discoveries:
@@ -40,8 +40,7 @@ func open(profile: Dictionary, takes_keyboard: bool):
 	_show_stats(profile)
 	_show_team(profile)
 	show()
-	if takes_keyboard:
-		%CloseProfileButton.grab_focus(true)
+	%CloseProfileButton.grab_focus(true)
 
 
 # --- Méthodes Internes ---

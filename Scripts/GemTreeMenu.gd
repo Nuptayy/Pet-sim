@@ -1,6 +1,6 @@
 # GemTreeMenu.gd
 # Le Gem Tree : les améliorations payées en Gems, un node par stat. Chaque node s'ouvre quand celui d'avant a assez de niveaux.
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Signaux ---
 signal prestige_tree_requested

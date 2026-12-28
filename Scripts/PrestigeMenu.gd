@@ -1,6 +1,6 @@
 # PrestigeMenu.gd
 # La fenêtre du prestige : les points à gagner, ce que le joueur perd et ce qu'il garde.
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Signaux ---
 signal prestige_tree_requested

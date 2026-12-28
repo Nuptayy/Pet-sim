@@ -117,6 +117,19 @@ func _update_grid_columns():
 	pet_grid.columns = max(1, int(available_width / (PET_SLOT_WIDTH + PET_SLOT_H_SEP)))
 
 
+# --- Reprise après une Mise à Jour ---
+
+# 🔹 Retourne le tri et la recherche en cours.
+func get_view() -> Dictionary:
+	return {"sort": _sort_options[_current_sort_index], "search": search_bar.text}
+
+# 🔹 Reprend un tri et une recherche.
+func set_view(view: Dictionary):
+	_current_sort_index = maxi(0, _sort_options.find(view.get("sort", "")))
+	search_bar.text = view.get("search", "")
+	_on_search_changed(search_bar.text)
+
+
 # --- Affichage Principal ---
 
 # 🔹 Demande un redessin, regroupé en fin de frame et reporté si l'écran est caché.

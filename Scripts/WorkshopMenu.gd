@@ -1,6 +1,6 @@
 # WorkshopMenu.gd
 # L'Atelier : la poussière du joueur, et les relics qu'il fabrique et améliore avec.
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const ROW_SCENE = preload("res://Scenes/RelicRow.tscn")

@@ -66,7 +66,7 @@ Every pet of the Basic Egg has its own 3D model. Most of the others still use th
 | `R` | Open the max amount of eggs |
 | `T` | Toggle auto-open |
 | `F` | Open / close the inventory |
-| `Esc` | Menu (the game keeps running behind it) |
+| `Esc` | Close the open menu, or open the pause menu (the game keeps running behind it) |
 
 No touch controls yet, so it's keyboard only for the moment.
 

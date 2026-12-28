@@ -1,5 +1,5 @@
 # AchievementsMenu.gd
-extends ColorRect
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")

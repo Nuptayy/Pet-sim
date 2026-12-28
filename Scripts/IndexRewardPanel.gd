@@ -5,7 +5,7 @@ extends VBoxContainer
 signal claim_requested(egg_name, type_name)
 
 # --- État ---
-var _egg_name: String
+var _egg_definition: Dictionary
 var _type_name: String
 
 
@@ -13,23 +13,27 @@ var _type_name: String
 
 # 🔹 Connecte le signal du bouton.
 func _ready():
-	%ClaimButton.pressed.connect(func(): claim_requested.emit(_egg_name, _type_name))
+	%ClaimButton.pressed.connect(func(): claim_requested.emit(_egg_definition.name, _type_name))
 
 
 # --- Méthodes Publiques ---
 
 # 🔹 Configure le panneau avec les infos de récompense d'un œuf. shows_secret : un pet secret est visible à côté.
 func setup(egg_def: Dictionary, type_name: String, shows_secret: bool):
-	_egg_name = egg_def.name
+	_egg_definition = egg_def
 	_type_name = type_name
 	%SecretHintLabel.visible = shows_secret
-	if not egg_def.rewards.has(type_name):
+	refresh()
+
+# 🔹 Met à jour la récompense et son bouton.
+func refresh():
+	if not _egg_definition.rewards.has(_type_name):
 		%RewardLabel.text = "Pas encore de récompense"
-		%ClaimButton.text = "Fini" if DataManager.is_egg_finished(egg_def, type_name) else "À compléter"
+		%ClaimButton.text = "Fini" if DataManager.is_egg_finished(_egg_definition, _type_name) else "À compléter"
 		%ClaimButton.disabled = true
 		return
-	%RewardLabel.text = "Récompense: %s" % _format_reward(egg_def.rewards[type_name])
-	match DataManager.get_index_status(_egg_name, type_name):
+	%RewardLabel.text = "Récompense: %s" % _format_reward(_egg_definition.rewards[_type_name])
+	match DataManager.get_index_status(_egg_definition.name, _type_name):
 		"ready_to_claim":
 			%ClaimButton.text = "Réclamer !"
 			%ClaimButton.disabled = false

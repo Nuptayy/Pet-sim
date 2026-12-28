@@ -1,5 +1,5 @@
 # AutoDeleteMenu.gd
-extends PanelContainer
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const RARITY_GROUP_SCENE = preload("res://Scenes/RarityFilterGroup.tscn")

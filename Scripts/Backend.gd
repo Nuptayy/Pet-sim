@@ -11,12 +11,19 @@ const ServerConnection = preload("res://Scripts/ServerConnection.gd")
 const ModelLibrary = preload("res://Scripts/ModelLibrary.gd")
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const Dust = preload("res://Scripts/Dust.gd")
+const Activity = preload("res://Scripts/Activity.gd")
+const GameFiles = preload("res://Scripts/GameFiles.gd")
 const CONNECTION_OVERLAY_SCENE = preload("res://Scenes/ConnectionOverlay.tscn")
 const BOOT_SCENE_PATH = "res://Scenes/Boot.tscn"
 const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
 const HEARTBEAT_INTERVAL_MS = 60000
 const EARLY_HEARTBEAT_INTERVAL_MS = 5000
 const QUIT_TIMEOUT_MS = 1500
+# Temps laissé au joueur entre l'annonce d'une nouvelle version et le redémarrage. Plus court que min_offline_seconds : le serveur
+# paie ce temps en entier.
+const UPDATE_NOTICE_SECONDS = 60
+const UPDATE_MESSAGE = "Une nouvelle version du jeu est sortie !\nLe jeu redémarre dans %d s, puis te remet où tu en étais."
+const MANUAL_UPDATE_MESSAGE = "Une nouvelle version du jeu est sortie !\nLa partie s'arrête dans %d s pour que tu l'installes."
 const MAX_HATCH_ATTEMPTS = 5
 const MAX_DELETED_PETS = 5000
 
@@ -50,6 +57,8 @@ var _revision: int = 0
 var _progress: Dictionary = {}
 var _answered_at_ms: int = 0
 var _offline_summary: Dictionary = {}
+# Heure du redémarrage annoncé au joueur, sur l'horloge du jeu ; 0 : aucune nouvelle version.
+var _restarts_at_ms: int = 0
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -89,7 +98,7 @@ func load_game() -> Dictionary:
 	_end_turn()
 	return result
 
-# 🔹 Enregistre les options et ferme le jeu, après avoir demandé au serveur de payer les dernières secondes (sans attendre longtemps).
+# 🔹 Enregistre les options et ferme le jeu, après avoir dit au revoir au serveur (sans attendre longtemps).
 func quit():
 	if _is_quitting:
 		get_tree().quit()
@@ -97,20 +106,32 @@ func quit():
 	_is_quitting = true
 	SaveManager.save_options()
 	if _is_playing and get_connection_trouble().is_empty():
-		_beat()
+		# Une image plus tard : les écrans ont aussi des choses à envoyer quand le jeu se ferme, et l'au revoir passe en dernier.
+		await get_tree().process_frame
+		_say_goodbye()
 	# Même hors d'une partie : la requête en cours peut apporter de nouveaux jetons de connexion.
 	var deadline = Time.get_ticks_msec() + QUIT_TIMEOUT_MS
 	while _is_busy and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	get_tree().quit()
 
-# 🔹 Retourne ce qui bloque la connexion, ou une chaîne vide si tout va bien.
+# 🔹 Retourne ce qui empêche de jouer, à montrer par-dessus le jeu : une coupure, ou une nouvelle version. Vide si tout va bien.
 func get_connection_trouble() -> String:
-	return _server.get_trouble()
+	if not is_update_pending():
+		return _server.get_trouble()
+	var message = UPDATE_MESSAGE if GameFiles.is_installed_game() else MANUAL_UPDATE_MESSAGE
+	return message % ceili(maxi(0, _restarts_at_ms - Time.get_ticks_msec()) / 1000.0)
 
-# 🔹 Relance tout de suite la requête en attente.
+# 🔹 Indique si une nouvelle version est sortie pendant la partie : le jeu va redémarrer.
+func is_update_pending() -> bool:
+	return _restarts_at_ms > 0
+
+# 🔹 Relance tout de suite la requête en attente, ou redémarre sans attendre la fin du compte à rebours.
 func retry_now():
-	_server.retry_now()
+	if is_update_pending():
+		_leave_game(BOOT_SCENE_PATH)
+	else:
+		_server.retry_now()
 
 # 🔹 Retourne une seule fois le résumé de l'absence payée par le serveur (vide s'il n'y a rien à montrer).
 func take_offline_summary() -> Dictionary:
@@ -158,23 +179,48 @@ func delete_account(password: String) -> Dictionary:
 		_leave_game(LOGIN_SCENE_PATH)
 	return _check_login(result)
 
-# 🔹 Paie les dernières secondes, déconnecte ce PC, puis revient à l'écran de connexion. Un seul essai : une coupure ne bloque pas le départ.
+# 🔹 Dit au revoir au serveur, déconnecte ce PC, puis revient à l'écran de connexion. Un seul essai : une coupure ne bloque pas le départ.
 func logout():
 	_server.set_insisting(false)
-	await _beat()
-	_is_playing = false
+	await _say_goodbye()
 	var result = await _in_turn(_server.logout)
 	_server.set_insisting(true)
 	_leave_game(BOOT_SCENE_PATH if result.get("error", "") == "client_outdated" else LOGIN_SCENE_PATH)
 
-# 🔹 Quitte la partie si la connexion de ce PC n'est plus la bonne, ou si une nouvelle version du jeu est sortie, puis retourne le résultat.
+# 🔹 Quitte la partie si la connexion de ce PC n'est plus la bonne, ou annonce une nouvelle version du jeu, puis retourne le résultat.
 func _check_login(result: Dictionary) -> Dictionary:
 	var error = result.get("error", "")
 	if error == "login_required":
 		_leave_game(LOGIN_SCENE_PATH)
-	elif error in ["login_changed", "client_outdated"]:
+	elif error == "client_outdated" and _is_playing:
+		_announce_update()
+	elif error in ["login_changed", "client_outdated"] and not is_update_pending():
 		_leave_game(BOOT_SCENE_PATH)
 	return result
+
+
+# --- Nouvelle Version ---
+
+# 🔹 Une nouvelle version est sortie pendant la partie : le serveur refuse maintenant celle-ci. Retient ce que fait le joueur, et lui
+# laisse le temps de le voir avant de redémarrer.
+func _announce_update():
+	_remember_activity(true)
+	_is_playing = false
+	_restarts_at_ms = Time.get_ticks_msec() + UPDATE_NOTICE_SECONDS * 1000
+
+# 🔹 Retient ce que fait le joueur, pour l'y remettre après le rechargement. Hors d'une partie, il n'y a rien à reprendre.
+# is_refused : le serveur n'a pas fait la dernière action, donc une ouverture demandée est à refaire.
+func _remember_activity(is_refused: bool):
+	var scene = get_tree().current_scene
+	var activity = scene.get_activity() if scene != null and scene.has_method("get_activity") else {}
+	if not is_refused:
+		activity.erase("hatch")
+	Activity.remember(activity)
+
+# 🔹 Le serveur a de nouveaux réglages : recharge le jeu, puis remet le joueur où il était.
+func _reload_game():
+	_remember_activity(false)
+	_leave_game(BOOT_SCENE_PATH)
 
 
 # --- Actions du Joueur ---
@@ -350,8 +396,8 @@ func get_player_profile(pseudo: String) -> Dictionary:
 # 🔹 Envoie une lecture sur les autres joueurs : elle ne change rien à la partie, donc pas à sa révision.
 func _browse(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 	var answer = _check_login(await _in_turn(_server.play.bind(method, path, body)))
-	if _is_config_outdated(answer):
-		_leave_game(BOOT_SCENE_PATH)
+	if _is_config_outdated(answer) and _is_playing:
+		_reload_game()
 		return {"ok": false, "error": "config_changed"}
 	return answer
 
@@ -449,14 +495,22 @@ func _beat():
 	await _look("/v1/heartbeat")
 	_end_turn()
 
+# 🔹 Le joueur s'en va : le serveur paie ses dernières secondes et ne le montre plus en ligne. Plus rien ne part ensuite : une
+# requête de plus le remettrait en ligne.
+func _say_goodbye():
+	await _take_turn()
+	await _look("/v1/leave")
+	_is_playing = false
+	_end_turn()
+
 # 🔹 Range une réponse. Si la révision n'avance pas de revision_step, la partie a changé sans nous (absence
 # payée, autre appareil) : elle est rechargée en entier au lieu d'appliquer seulement l'effet de l'action.
 func _settle(answer: Dictionary, revision_step: int, apply_answer: Callable = Callable()):
 	_check_login(answer)
-	if not answer.has("revision"):
+	if not _is_playing or not answer.has("revision"):
 		return
 	if _is_config_outdated(answer):
-		_leave_game(BOOT_SCENE_PATH)
+		_reload_game()
 		return
 	var is_in_step = int(answer.revision) == _revision + revision_step
 	var changes_everything = revision_step > 0 and not apply_answer.is_valid()
@@ -464,7 +518,7 @@ func _settle(answer: Dictionary, revision_step: int, apply_answer: Callable = Ca
 	if not is_in_step or changes_everything:
 		var result = await _load_state()
 		if not result.ok:
-			_leave_game(BOOT_SCENE_PATH)
+			_reload_game()
 		return
 	if answer.ok and apply_answer.is_valid():
 		# Les nouveaux bonus d'abord : les écrans que cette action redessine les lisent.
@@ -507,9 +561,10 @@ func _load_state(is_new_session: bool = false) -> Dictionary:
 func _is_config_outdated(answer: Dictionary) -> bool:
 	return int(answer.get("config_version", GameConfig.version)) != GameConfig.version
 
-# 🔹 Quitte la partie pour un écran de lancement.
+# 🔹 Quitte la partie pour un écran de lancement. Celui de Boot installe la nouvelle version s'il y en a une.
 func _leave_game(scene_path: String):
 	_is_playing = false
+	_restarts_at_ms = 0
 	get_tree().change_scene_to_file(scene_path)
 
 
@@ -547,6 +602,8 @@ func _keep_progress(progress: Dictionary):
 # 🔹 Chaque seconde : fait avancer les gains affichés, et envoie un signe de vie si le jeu n'a rien demandé depuis une minute.
 # Bien plus tôt si ces gains terminent un succès : le joueur n'attend pas pour réclamer sa récompense.
 func _on_one_second_tick():
+	if is_update_pending() and Time.get_ticks_msec() >= _restarts_at_ms:
+		_leave_game(BOOT_SCENE_PATH)
 	if not _is_playing:
 		return
 	# Pendant une action, les gains attendent la réponse : le serveur a peut-être déjà changé l'équipe.

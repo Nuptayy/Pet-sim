@@ -1,8 +1,5 @@
 # IndexScreen.gd
-extends ColorRect
-
-# --- Signaux ---
-signal close_requested
+extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const INDEX_SLOT_SCENE = preload("res://Scenes/IndexSlot.tscn")
@@ -29,7 +26,7 @@ var _seen_pets: Dictionary = {}
 
 # 🔹 Connecte les signaux de base du panneau.
 func _ready():
-	close_button.pressed.connect(func(): close_requested.emit())
+	close_button.pressed.connect(hide)
 	visibility_changed.connect(_on_visibility_changed)
 	tree_exiting.connect(_end_visit)
 	tab_container.tab_changed.connect(func(_tab): _on_tab_shown())
@@ -39,12 +36,6 @@ func _ready():
 func _notification(what: int):
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_end_visit()
-
-# 🔹 Un clic à côté du panneau ferme l'index. Le deuxième clic d'un double-clic ne compte pas : c'est celui du bouton qui
-# vient de l'ouvrir.
-func _gui_input(event: InputEvent):
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed and not event.double_click:
-		close_requested.emit()
 
 # 🔹 Tab passe au type suivant, Maj+Tab au précédent (en boucle).
 func _input(event: InputEvent):
@@ -69,6 +60,10 @@ func show_player_index(pseudo: String, index: Dictionary):
 	_visited_index = index
 	%TitleLabel.text = "Index de %s" % pseudo
 	show()
+
+# 🔹 Indique si l'index montré est celui du joueur, et pas celui d'un autre.
+func is_own_index() -> bool:
+	return _visited_index.is_empty()
 
 # 🔹 Construit ou reconstruit les onglets de l'index, en gardant celui qui est ouvert. Chacun se remplit quand il est montré :
 # avec des centaines de pets, tout remplir d'un coup se sentirait.
@@ -124,11 +119,11 @@ func _on_new_slot_hovered(type_name: String, pet_name: String):
 	DataManager.forget_new_discoveries({pet_name: [type_name]})
 	tab_container.get_tab_bar().queue_redraw()
 
-# 🔹 Réclame une récompense d'index auprès du backend, puis rafraîchit l'affichage.
-func _on_claim_reward_requested(egg_name: String, type_name: String):
+# 🔹 Réclame une récompense d'index auprès du backend, puis met à jour son bouton. Rien d'autre ne change : l'index garde sa hauteur.
+func _on_claim_reward_requested(egg_name: String, type_name: String, reward_panel: Control):
 	await Backend.claim_index_reward(egg_name, type_name)
-	if is_visible_in_tree():
-		build_index()
+	if is_instance_valid(reward_panel):
+		reward_panel.refresh()
 
 
 # --- Nouveautés ---
@@ -227,4 +222,4 @@ func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, ty
 	var reward_panel = INDEX_REWARD_PANEL_SCENE.instantiate()
 	right_vbox.add_child(reward_panel)
 	reward_panel.setup(egg_def, type_name, shows_secret)
-	reward_panel.claim_requested.connect(_on_claim_reward_requested)
+	reward_panel.claim_requested.connect(_on_claim_reward_requested.bind(reward_panel))
