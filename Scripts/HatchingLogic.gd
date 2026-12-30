@@ -45,6 +45,8 @@ var _egg_local_size: float = 1.0
 var _auto_session: Dictionary = {}
 # Ouverture à la main envoyée au serveur, tant qu'il n'a pas répondu : {egg, count}.
 var _requested_hatch: Dictionary = {}
+# Une ouverture est demandée au serveur, qui n'a pas encore répondu.
+var is_waiting_for_eggs: bool = false
 var _is_prestiging: bool = false
 
 # --- Références Externes (fournies par main.gd) ---
@@ -95,9 +97,7 @@ func _auto_hatch_loop(egg_name: String):
 				continue
 			# Sans de quoi payer un seul œuf, il en demande un quand même : le refus du serveur l'arrête et dit pourquoi.
 			var result = await _start_hatch_sequence(egg_to_open, maxi(1, count), true)
-			if result.ok:
-				_add_to_auto_session(result)
-			else:
+			if not result.ok:
 				auto_hatch_enabled = false
 				is_game_over = result.error == "not_playing"
 				_auto_session.stop_reason = Backend.ERROR_MESSAGES.get(result.error, "")
@@ -115,7 +115,10 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 		return {"ok": false, "error": "already_hatching"}
 	is_hatching = true
 	_requested_hatch = {} if from_auto_hatch else {"egg": egg_name, "count": requested_count}
-	var result = await Backend.hatch(egg_name, requested_count)
+	is_waiting_for_eggs = true
+	# L'ouverture entre dans la session avant l'animation : un changement de langue ou de réglages peut la couper.
+	var result = await Backend.hatch(egg_name, requested_count, _add_to_auto_session if from_auto_hatch else Callable())
+	is_waiting_for_eggs = false
 	_requested_hatch = {}
 	if not result.ok:
 		is_hatching = false
@@ -213,7 +216,8 @@ func _add_to_auto_session(result: Dictionary):
 	_auto_session.eggs += result.pets.size()
 	Dust.add(_auto_session.dust, result.get("dust", {}))
 	for pet in result.pets:
-		if pet.to_be_deleted:
+		# Un type que le jeu ne connaît pas encore : de nouveaux réglages viennent d'arriver.
+		if pet.to_be_deleted or pet.type.is_empty():
 			continue
 		var kind_key = DataManager.get_kind_key(pet.base_name, pet.type.name)
 		var group = _auto_session.groups.get_or_add(kind_key, {"key": kind_key, "data": pet, "count": 0})

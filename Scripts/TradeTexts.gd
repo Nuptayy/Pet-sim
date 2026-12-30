@@ -11,6 +11,7 @@ const ERRORS = {
 	"player_offline": "This player is no longer online.",
 	"player_busy": "This player is already trading.",
 	"player_refused": "This player just declined: wait a bit.",
+	"too_many_invites": "Too many invites in a row: wait a minute.",
 	"invite_over": "This invite is no longer valid.",
 	"trade_changed": "The offer just changed: check it before you confirm.",
 	"pets_unavailable": "One of these pets is no longer available.",

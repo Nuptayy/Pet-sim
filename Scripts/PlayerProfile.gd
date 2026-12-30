@@ -25,6 +25,7 @@ func _ready():
 	%CloseProfileButton.pressed.connect(hide)
 	%IndexButton.pressed.connect(func(): index_requested.emit(_pseudo, _index))
 	%TradeButton.pressed.connect(func(): Backend.invite_to_trade(_pseudo))
+	DataManager.trade_changed.connect(_update_trade_button)
 
 
 # --- Méthodes Publiques ---
@@ -42,6 +43,7 @@ func open(profile: Dictionary):
 	%ProfileTitleLabel.visible = not %ProfileTitleLabel.text.is_empty()
 	%PrivateLabel.visible = profile.private
 	%TradeButton.visible = profile.online and not profile.get("is_me", true) and DataManager.live_version > 0
+	_update_trade_button()
 	_show_stats(profile)
 	_show_team(profile)
 	show()
@@ -49,6 +51,10 @@ func open(profile: Dictionary):
 
 
 # --- Méthodes Internes ---
+
+# 🔹 Une seule invitation à la fois : le bouton attend la réponse à celle qui est partie, comme dans le menu des trades.
+func _update_trade_button():
+	%TradeButton.disabled = not DataManager.sent_trade_invite.is_empty()
 
 # 🔹 Remplit les statistiques du profil.
 func _show_stats(profile: Dictionary):

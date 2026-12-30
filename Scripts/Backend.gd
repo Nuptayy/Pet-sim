@@ -238,11 +238,15 @@ func _reload_game():
 
 # --- Actions du Joueur ---
 
-# 🔹 Ouvre des œufs et retourne les pets tirés, un par œuf (count : 2 pour un œuf critique).
-func hatch(egg_name: String, count: int) -> Dictionary:
+# 🔹 Ouvre des œufs et retourne les pets tirés, un par œuf (count : 2 pour un œuf critique). on_opened, s'il est donné, reçoit l'ouverture
+# dès qu'elle est faite, même si de nouveaux réglages du serveur obligent ensuite à recharger le jeu.
+func hatch(egg_name: String, count: int, on_opened: Callable = Callable()) -> Dictionary:
 	var result = {}
+	var on_done = func(answer):
+		if on_opened.is_valid():
+			on_opened.call({"pets": _group_by_egg(answer.pets, answer.get("secret_pets", [])), "dust": answer.get("dust", {})})
 	for i in range(MAX_HATCH_ATTEMPTS):
-		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch)
+		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch, on_done)
 		if result.get("error", "") != "too_fast":
 			break
 		await get_tree().create_timer(GameConfig.hatch_cycle_seconds / DataManager.get_total_speed_boost()).timeout
@@ -619,7 +623,8 @@ func _apply_discoveries(answer: Dictionary):
 # --- Échanges avec le Serveur ---
 
 # 🔹 Envoie une action, recopie son effet dans DataManager avec apply_answer, et montre un message si elle est refusée. Sans apply_answer, l'action change presque tout (prestige, rebirth) : la partie est rechargée en entier.
-func _act(path: String, body: Dictionary, apply_answer: Callable) -> Dictionary:
+# on_done, s'il est donné, reçoit la réponse d'une action faite, avant tout le reste.
+func _act(path: String, body: Dictionary, apply_answer: Callable, on_done: Callable = Callable()) -> Dictionary:
 	await _take_turn()
 	if not _is_playing:
 		_end_turn()
@@ -628,6 +633,8 @@ func _act(path: String, body: Dictionary, apply_answer: Callable) -> Dictionary:
 	body["request_id"] = Crypto.new().generate_random_bytes(16).hex_encode()
 	_is_acting = true
 	var answer = await _server.play(HTTPClient.METHOD_POST, path, body)
+	if answer.ok and on_done.is_valid():
+		on_done.call(answer)
 	await _settle(answer, 1 if answer.ok else 0, apply_answer)
 	_is_acting = false
 	_end_turn()

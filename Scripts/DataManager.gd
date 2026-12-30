@@ -651,6 +651,10 @@ func get_rebirth_cost() -> int:
 func can_rebirth() -> bool:
 	return get_rebirth_cost() >= 0 and is_floor_done(get_reachable_floors())
 
+# 🔹 Indique si le prochain rebirth donne le cadeau « garder tous ses pets » : les prestiges d'après n'en prendront plus aucun.
+func does_next_rebirth_keep_pets() -> bool:
+	return GameConfig.rebirth.gifts.any(func(gift): return gift.effect == "all_pets" and gift.rebirths == rebirths + 1)
+
 # 🔹 Note un node comme acheté, et prévient l'interface.
 func add_prestige_node(place: Vector2i):
 	prestige_nodes[place] = true

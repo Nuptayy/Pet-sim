@@ -64,7 +64,7 @@ text = "Fuse All"
 [node name="SortByButton" type="Button" parent="MarginContainer/VBoxContainer/Header" unique_id=1794265392]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Sort by: Rarity"
+text = "Sort by: Coin Boost"
 
 [node name="SearchBar" type="LineEdit" parent="MarginContainer/VBoxContainer" unique_id=923190323]
 unique_name_in_owner = true

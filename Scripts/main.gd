@@ -37,6 +37,7 @@ const TOAST_FADE_DURATION = 0.5
 var _toast_label: Label
 var _toast_tween: Tween
 var _toast_frame: int = -1
+var _is_changing_language: bool = false
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -284,8 +285,16 @@ func _on_one_second_tick():
 	if not hatching_logic.auto_hatch_enabled and not trade_screen.visible:
 		hatching_logic.prestige_if_ready()
 
-# 🔹 Le joueur vient de changer de langue : refait tous les écrans, et le remet où il était. L'ouverture qui se joue est déjà faite.
+# 🔹 Le joueur vient de changer de langue : refait tous les écrans, et le remet où il était. L'ouverture qui se joue est déjà faite, et
+# celle que le serveur prépare arrive d'abord : elle compte aussi dans le récap.
 func _on_language_changed():
+	if _is_changing_language:
+		return
+	_is_changing_language = true
+	while is_instance_valid(hatching_logic) and hatching_logic.is_waiting_for_eggs:
+		await get_tree().process_frame
+	if not is_instance_valid(hatching_logic):
+		return # le joueur est parti au menu principal entre-temps
 	Activity.remember(get_activity().merged({"hatch": {}, "is_new_language": true}, true))
 	hatching_logic.free()
 	get_tree().reload_current_scene()

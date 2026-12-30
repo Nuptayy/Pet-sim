@@ -120,8 +120,13 @@ func _load_history():
 	if _is_loading_history:
 		return
 	_is_loading_history = true
-	var answer = await Backend.get_trade_history(_last_trade_id)
+	var before_id = _last_trade_id
+	var answer = await Backend.get_trade_history(before_id)
 	_is_loading_history = false
+	if before_id != _last_trade_id:
+		# L'historique est reparti du début entre-temps : cette page est la suite d'une liste qui n'est plus là.
+		_load_history()
+		return
 	if not answer.ok:
 		%HistoryLabel.text = ERROR_TEXT
 		return

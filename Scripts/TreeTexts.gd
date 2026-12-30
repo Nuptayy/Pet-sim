@@ -69,7 +69,7 @@ const EFFECTS = {
 	"speed": ["Speed x%s", "Hatches eggs faster."],
 	"offline": ["Offline x%s", "Multiplies what you earn while the game is closed."],
 	"hatch_max": ["+%s egg", "Hatches one more egg at a time.", "+%s eggs"],
-	"kept_pets": ["Keep %s pet", "Keeps your best normal pets at every prestige and every rebirth.", "Keep %s pets"],
+	"kept_pets": ["Keep %s pet", "Keeps your best normal pets at every prestige. A rebirth keeps them too, but it resets this tree: your next prestige will take them.", "Keep %s pets"],
 	"fusion": ["Fusion -%s pet", "A fusion needs one pet less.", "Fusion -%s pets"],
 	"critical": ["Critical +%s%%", "Eggs are more likely to give their pet twice."],
 	"start_coins": ["Start with %s", "Every run starts with these Coins. Your current run gets them too."]
@@ -83,7 +83,8 @@ const GIFTS = {
 	"all_pets": ["Prestiges keep all your pets", "A prestige only takes your Coins now."]
 }
 
-# À la place de l'explication d'un node « Keep pets », une fois tous les pets gardés.
+# À la place de l'explication d'un node « Keep pets », juste avant puis après le rebirth qui permet de garder tous les pets.
+const LAST_KEPT_PETS = "Keeps your best normal pets at every prestige and at your next rebirth. After it, your prestiges keep all your pets."
 const USELESS_KEPT_PETS = "No longer useful: your prestiges already keep all your pets."
 
 const COMFORTS = {
@@ -145,6 +146,8 @@ static func get_effect_name(node: Dictionary) -> String:
 static func get_effect_description(node: Dictionary) -> String:
 	if node.effect == "kept_pets" and DataManager.bonuses.get("keeps_all_pets", false):
 		return USELESS_KEPT_PETS
+	if node.effect == "kept_pets" and DataManager.does_next_rebirth_keep_pets():
+		return LAST_KEPT_PETS
 	return EFFECTS[node.effect][1] if EFFECTS.has(node.effect) else ""
 
 # 🔹 Écrit un cadeau des rebirths : « Offline earnings: 40% ».

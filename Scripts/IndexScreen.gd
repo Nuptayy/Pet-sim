@@ -207,7 +207,7 @@ func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, ty
 		var slot = INDEX_SLOT_SCENE.instantiate()
 		pet_grid.add_child(slot)
 		if OtherPets.is_hidden(pet_name):
-			slot.setup_other_player_pet(pet_name, GameConfig.BASE_TYPE)
+			slot.setup_hidden_secret(pet_name)
 		else:
 			slot.setup(pet_name, type_info, DataManager.is_discovered(pet_name, type_name, _get_index()))
 		if is_secret:

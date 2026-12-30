@@ -80,7 +80,7 @@ func _on_auto_prestige_ratio_selected(index: int):
 func _ask_rebirth_confirmation():
 	var dialog = ConfirmationDialog.new()
 	dialog.title = "Rebirth %d" % (DataManager.rebirths + 1)
-	dialog.dialog_text = "Your Prestige Tree, your points, your Coins and your normal pets start over from zero.\nEverything else stays. Do the rebirth?"
+	dialog.dialog_text = _get_rebirth_question()
 	dialog.ok_button_text = "Rebirth"
 	add_child(dialog)
 	dialog.confirmed.connect(_do_rebirth)
@@ -163,6 +163,21 @@ func _refresh_comforts():
 		checkbox.set_pressed_no_signal(is_received)
 	%AutoPrestigeChoice.visible = "auto_prestige" in DataManager.comforts
 	%AutoPrestigeChoice.select(DataManager.AUTO_PRESTIGE_RATIOS.find(DataManager.get_auto_prestige_ratio()))
+
+
+# 🔹 Écrit ce qu'un rebirth fait perdre. Les pets gardés par l'arbre le passent, mais l'arbre, lui, repart de zéro : le prestige
+# suivant les prend, sauf si ce rebirth permet de tous les garder.
+func _get_rebirth_question() -> String:
+	var lines = [tr("Your Prestige Tree, your points, your Coins and your normal pets start over from zero.")]
+	var kept_pets = int(DataManager.bonuses.kept_pets)
+	if kept_pets > 0 and DataManager.does_next_rebirth_keep_pets():
+		lines.append(tr("The normal pets your tree keeps come with you."))
+	elif kept_pets == 1:
+		lines.append(tr("Your best normal pet comes with you, until your next prestige."))
+	elif kept_pets > 1:
+		lines.append(tr("Your %d best normal pets come with you, until your next prestige.") % kept_pets)
+	lines.append(tr("Everything else stays. Do the rebirth?"))
+	return "\n".join(lines)
 
 
 # --- Construction de l'Arbre ---

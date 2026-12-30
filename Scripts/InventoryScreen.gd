@@ -64,7 +64,8 @@ var _selected_equipped_id: int = NO_PET_ID
 # Numéro de l'exemplaire montré dans les détails d'un secret ; 0 : le plus petit.
 var _shown_number: int = 0
 var _displayed_model_key: String = ""
-var _sort_options = ["Rarity"] + EQUIP_BEST_STATS + ["Count"]
+# Le premier tri est celui du départ : les pets qui rapportent le plus de Coins.
+var _sort_options = EQUIP_BEST_STATS + ["Rarity", "Count"]
 var _current_sort_index = 0
 var _search_text: String = ""
 var _redraw_queued: bool = false

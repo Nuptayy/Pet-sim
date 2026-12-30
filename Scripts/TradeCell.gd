@@ -5,6 +5,7 @@ extends VBoxContainer
 
 # --- Signaux ---
 signal quantity_requested(quantity)
+signal quantity_cleared
 
 # --- Constantes ---
 const TradePets = preload("res://Scripts/TradePets.gd")
@@ -21,6 +22,7 @@ func _ready():
 	%LessButton.pressed.connect(func(): quantity_requested.emit(_quantity - 1))
 	%MoreButton.pressed.connect(func(): quantity_requested.emit(_quantity + 1))
 	%QuantityEdit.text_submitted.connect(func(_text): %QuantityEdit.release_focus())
+	%QuantityEdit.text_changed.connect(_on_quantity_typing)
 	%QuantityEdit.focus_exited.connect(_on_quantity_typed)
 
 
@@ -41,13 +43,23 @@ func setup_own(group: Dictionary):
 	setup(shown_group).pressed.connect(func(): quantity_requested.emit(0))
 	%QuantityRow.visible = group.count > 1
 
-# 🔹 Affiche combien de ces pets le joueur donne.
+# 🔹 Affiche combien de ces pets le joueur donne. Le nombre qu'il est en train d'écrire ne bouge pas s'il est déjà le bon.
 func show_quantity(quantity: int):
 	_quantity = quantity
-	%QuantityEdit.text = str(quantity)
+	if %QuantityEdit.text != str(quantity):
+		%QuantityEdit.text = str(quantity)
+		%QuantityEdit.caret_column = %QuantityEdit.text.length()
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
+
+# 🔹 Un nombre écrit compte tout de suite. Une case vidée ou un 0 attend que le joueur ait fini, il va peut-être écrire un autre
+# nombre : mais ce qu'il avait validé n'est déjà plus ce qu'il veut donner.
+func _on_quantity_typing(text: String):
+	if text.to_int() > 0:
+		quantity_requested.emit(text.to_int())
+	else:
+		quantity_cleared.emit()
 
 # 🔹 Demande la quantité écrite au clavier. Une case qui disparaît perd aussi le clavier : elle ne demande plus rien.
 func _on_quantity_typed():

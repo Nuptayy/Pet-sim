@@ -37,6 +37,11 @@ func setup_other_player_pet(pet: Array):
 		SlotBadges.add_number(icon_rect, int(pet[2]))
 		tooltip_text = SecretCopy.get_finder_text(pet[3])
 
+# 🔹 Montre dans l'index d'un autre joueur un secret que le joueur, lui, n'a pas trouvé : sa rareté, et rien d'autre.
+func setup_hidden_secret(pet_name: String):
+	pet_name_label.text = OtherPets.get_label(pet_name, GameConfig.BASE_TYPE)
+	icon_rect.texture = OtherPets.get_icon(pet_name, GameConfig.BASE_TYPE)
+
 # 🔹 Entoure la case d'un pet secret et la marque d'un tampon : il ne compte pas pour finir l'œuf.
 func mark_as_secret():
 	var color = GameConfig.get_secret_color()

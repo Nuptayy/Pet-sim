@@ -111,13 +111,27 @@ func _on_slot_pressed(key: String):
 	else:
 		_set_quantity(key, 1)
 
-# 🔹 Valide les deux propositions, ou change d'avis.
+# 🔹 Valide les deux propositions, ou change d'avis. Une quantité encore en train d'être écrite compte d'abord : si elle change la
+# proposition, ce clic ne valide rien, et le joueur valide ensuite ce qu'il voit.
 func _on_confirm_pressed():
+	get_viewport().gui_release_focus()
+	if not _is_sending:
+		_set_confirmed(not DataManager.trade.is_confirmed)
+
+# 🔹 Le joueur efface une quantité : le trade ne doit pas se faire avec l'ancienne pendant qu'il écrit la nouvelle.
+func _cancel_confirmation():
+	while _is_confirming:
+		await get_tree().process_frame
+	if DataManager.trade.get("is_confirmed", false):
+		_set_confirmed(false)
+
+# 🔹 Envoie au serveur la validation du joueur, ou son changement d'avis, le bouton bloqué jusqu'à la réponse.
+func _set_confirmed(is_confirmed: bool):
 	if _is_confirming:
 		return
 	_is_confirming = true
 	_update_buttons()
-	await Backend.confirm_trade(not DataManager.trade.is_confirmed)
+	await Backend.confirm_trade(is_confirmed)
 	_is_confirming = false
 
 # 🔹 Retire la question posée avant de quitter.
@@ -176,6 +190,7 @@ func _show_given():
 			%GivenPets.add_child(_given_cells[key])
 			_given_cells[key].setup_own(_find_group(key))
 			_given_cells[key].quantity_requested.connect(func(quantity): _set_quantity(key, quantity))
+			_given_cells[key].quantity_cleared.connect(_cancel_confirmation)
 		_given_cells[key].show_quantity(_given[key])
 	for key in _slots:
 		_slots[key].show_given_mark(_given.get(key, 0))

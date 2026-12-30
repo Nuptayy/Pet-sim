@@ -13,6 +13,8 @@ const PACK_FILE = "update.pck"
 const ZIP_FILE = "egg-opening-simulator-%s-windows.zip"
 const MAX_RELEASE_FILE_BYTES = 64 * 1024
 const SILENCE_TIMEOUT_MS = 15000
+# Le téléchargement avance d'un morceau à chaque image : de gros morceaux, pour aller aussi vite que la connexion.
+const CHUNK_BYTES = 1024 * 1024
 const DISK_RESULTS = [HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR]
 
 # Messages montrés quand la mise à jour échoue.
@@ -30,10 +32,11 @@ var _answer: Dictionary = {}
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Prépare le téléchargement, dans un autre fil pour ne pas dépendre du nombre d'images par seconde.
+# 🔹 Prépare le téléchargement. Pas dans un autre fil : pour l'arrêter, Godot attendrait ce fil, et une connexion qui se tait sans se
+# couper figerait le jeu.
 func _ready():
 	_request = HTTPRequest.new()
-	_request.use_threads = true
+	_request.download_chunk_size = CHUNK_BYTES
 	_request.request_completed.connect(func(result, status, _headers, body): _answer = {"result": result, "status": status, "body": body})
 	add_child(_request)
 

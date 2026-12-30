@@ -1045,8 +1045,11 @@ msgid_plural "Keep %s pets"
 msgstr[0] "Garde %s pet"
 msgstr[1] "Garde %s pets"
 
-msgid "Keeps your best normal pets at every prestige and every rebirth."
-msgstr "Garde tes meilleurs pets normaux à chaque prestige et à chaque rebirth."
+msgid "Keeps your best normal pets at every prestige and at your next rebirth. After it, your prestiges keep all your pets."
+msgstr "Garde tes meilleurs pets normaux à chaque prestige et à ton prochain rebirth. Ensuite, tes prestiges garderont tous tes pets."
+
+msgid "Keeps your best normal pets at every prestige. A rebirth keeps them too, but it resets this tree: your next prestige will take them."
+msgstr "Garde tes meilleurs pets normaux à chaque prestige. Un rebirth les garde aussi, mais il remet cet arbre à zéro : le prestige suivant les prendra."
 
 msgid "No longer useful: your prestiges already keep all your pets."
 msgstr "Ne sert plus : tes prestiges gardent déjà tous tes pets."
@@ -1074,8 +1077,20 @@ msgstr "Chaque partie commence avec ces Coins. Ta partie en cours les reçoit au
 msgid "Resets your Prestige Tree, points, Coins and normal pets. In return:"
 msgstr "Remet à zéro l'arbre de prestige, les points, les Coins et les pets normaux. En échange :"
 
-msgid "Your Prestige Tree, your points, your Coins and your normal pets start over from zero.\nEverything else stays. Do the rebirth?"
-msgstr "Ton arbre de prestige, tes points, tes Coins et tes pets normaux repartent de zéro.\nLe reste ne bouge pas. Faire le rebirth ?"
+msgid "Your Prestige Tree, your points, your Coins and your normal pets start over from zero."
+msgstr "Ton arbre de prestige, tes points, tes Coins et tes pets normaux repartent de zéro."
+
+msgid "The normal pets your tree keeps come with you."
+msgstr "Les pets normaux gardés par ton arbre te suivent."
+
+msgid "Your best normal pet comes with you, until your next prestige."
+msgstr "Ton meilleur pet normal te suit, jusqu'à ton prochain prestige."
+
+msgid "Your %d best normal pets come with you, until your next prestige."
+msgstr "Tes %d meilleurs pets normaux te suivent, jusqu'à ton prochain prestige."
+
+msgid "Everything else stays. Do the rebirth?"
+msgstr "Le reste ne bouge pas. Faire le rebirth ?"
 
 msgid "Rebirth %d!\n%s"
 msgstr "Rebirth %d !\n%s"
@@ -1620,6 +1635,9 @@ msgstr "Ce joueur est déjà en trade."
 
 msgid "This player just declined: wait a bit."
 msgstr "Ce joueur vient de refuser : attends un peu."
+
+msgid "Too many invites in a row: wait a minute."
+msgstr "Trop d'invitations d'affilée : attends une minute."
 
 msgid "This invite is no longer valid."
 msgstr "Cette invitation n'est plus valable."
