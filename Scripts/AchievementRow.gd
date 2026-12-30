@@ -36,11 +36,14 @@ func refresh(is_waiting: bool):
 	var is_finished = claimed == tiers.size()
 	var shown_tiers = tiers.slice(claimed, claimed + maxi(ready_count, 1)) if not is_finished else tiers.slice(-1)
 	%TierLabel.visible = tiers.size() > 1
-	%TierLabel.text = "Paliers : %d / %d" % [claimed, tiers.size()]
+	%TierLabel.text = tr("Tiers: %d / %d") % [claimed, tiers.size()]
 	_show_goal(shown_tiers.back().goal, is_ready or is_finished)
 	%RewardLabel.text = _get_reward_text(shown_tiers)
-	%TitleLabel.text = "Titre : %s" % (HIDDEN_TITLE if _is_type_hidden() else shown_tiers[0].title) if shown_tiers.size() == 1 else "%d titres" % shown_tiers.size()
-	%ClaimButton.text = "Réclamé" if is_finished else "Réclamer"
+	if shown_tiers.size() == 1:
+		%TitleLabel.text = tr("Title: %s") % (HIDDEN_TITLE if _is_type_hidden() else shown_tiers[0].title)
+	else:
+		%TitleLabel.text = tr("%d titles") % shown_tiers.size()
+	%ClaimButton.text = "Claimed" if is_finished else "Claim"
 	%ClaimButton.disabled = is_waiting or not is_ready
 	modulate = FINISHED_COLOR if is_finished else Color.WHITE
 
@@ -52,7 +55,7 @@ func _show_goal(goal: int, is_reached: bool):
 	var achievement = GameConfig.achievements[_achievement_id]
 	var goal_text = _format_value(goal)
 	var value = goal if is_reached else minf(DataManager.get_achievement_value(_achievement_id), goal)
-	%DescriptionLabel.text = achievement.description.replace(GameConfig.GOAL_MARK, goal_text)
+	%DescriptionLabel.text = tr(achievement.description).replace(GameConfig.GOAL_MARK, goal_text)
 	if _is_type_hidden():
 		%DescriptionLabel.text = %DescriptionLabel.text.replace(achievement.type_name, DataManager.HIDDEN_TYPE_NAME)
 	%ProgressBar.value = value / float(goal)

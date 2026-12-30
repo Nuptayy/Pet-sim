@@ -42,6 +42,7 @@ func setup(hatching_logic_node: Node):
 		panel.select_requested.connect(_on_egg_selected)
 		panel.auto_delete_requested.connect(auto_delete_menu.open_for_egg)
 		panel.offline_target_requested.connect(_on_offline_target_requested)
+		panel.hunt_requested.connect(_on_hunt_requested)
 	_update_all_offline_targets()
 	if egg_panels.is_empty():
 		return
@@ -77,6 +78,12 @@ func _on_egg_selected(egg_name: String):
 func _on_offline_target_requested(egg_name: String):
 	await Backend.set_offline_hatch_target(egg_name)
 	_update_all_offline_targets()
+
+# 🔹 Demande au backend de traquer un secret (vide : aucun). Tous les œufs montrent ensuite celui que le serveur a gardé.
+func _on_hunt_requested(pet_name: String):
+	await Backend.set_hunted_secret(pet_name)
+	for panel in egg_panels:
+		panel.refresh_hunt()
 
 # 🔹 Montre l'œuf choisi dans la liste, une fois ses panneaux placés.
 func _scroll_to_selected_egg():

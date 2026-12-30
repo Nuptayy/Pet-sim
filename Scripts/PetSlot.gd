@@ -5,6 +5,9 @@ extends Button
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const EQUIPPED_STYLE = preload("res://style/equipped_style.tres")
+const MARK_NAME = "Mark"
+const DELETE_COLOR = Color(1.0, 0.2, 0.2)
+const GIVEN_COLOR = Color(0.3, 0.9, 0.4)
 
 # --- Références aux Nœuds ---
 @onready var icon_rect: TextureRect = %PetIcon
@@ -18,18 +21,26 @@ func setup(pet_instance: Dictionary):
 	icon_rect.texture = PetIconCache.get_icon(pet_instance.base_name, pet_instance.type)
 	_update_equipped_style(pet_instance.get("unique_id", -1))
 
-# 🔹 Configure le slot pour un groupe de pets identiques, avec son compteur et son cadenas s'il est verrouillé.
+# 🔹 Configure le slot pour un groupe de pets identiques, avec son compteur, son cadenas s'il est verrouillé, et pour des secrets,
+# leur plus petit numéro.
 func setup_grouped(pet_group: Dictionary):
 	setup(pet_group.data)
 	%CountLabel.text = "x%d" % pet_group.count
 	%CountLabel.visible = pet_group.count > 1
 	if DataManager.is_kind_locked(pet_group.key):
 		SlotBadges.add_padlock(self)
-
+	if not pet_group.data.get("copy", {}).is_empty():
+		SlotBadges.add_number(self, pet_group.data.copy.number)
 
 # 🔹 Entoure la case de la couleur de la rareté du pet.
 func show_rarity(pet_name: String):
 	SlotBadges.set_frame(self, GameConfig.get_rarity_color(pet_name))
+
+# 🔹 Marque un pet secret d'un cadre et d'un tampon, comme dans l'index. Un pet normal ne change pas.
+func mark_if_secret(pet_name: String):
+	if GameConfig.is_secret_pet(pet_name):
+		SlotBadges.set_frame(self, GameConfig.get_secret_color())
+		SlotBadges.add_secret_stamp(self, GameConfig.get_secret_color())
 
 
 # --- Badge « NEW » ---
@@ -39,29 +50,37 @@ func set_new_badge(is_shown: bool):
 	SlotBadges.set_new_badge(self, is_shown)
 
 
-# --- Marque de Suppression ---
+# --- Marque de Quantité ---
 
 # 🔹 Affiche un voile rouge avec la quantité à supprimer, ou le retire si la quantité est nulle.
 func show_delete_mark(quantity: int):
-	var mark: Panel = get_node_or_null("DeleteMark")
+	_show_mark(quantity, "-%d" % quantity, DELETE_COLOR)
+
+# 🔹 Affiche un voile vert avec la quantité donnée dans un trade, ou le retire si la quantité est nulle.
+func show_given_mark(quantity: int):
+	_show_mark(quantity, str(quantity), GIVEN_COLOR)
+
+# 🔹 Affiche le voile de couleur de la case et son texte, ou le retire si la quantité est nulle.
+func _show_mark(quantity: int, text: String, color: Color):
+	var mark: Panel = get_node_or_null(MARK_NAME)
 	if quantity <= 0:
 		if mark != null:
 			mark.visible = false
 		return
 	if mark == null:
-		mark = _create_delete_mark()
+		mark = _create_mark(color)
 	mark.visible = true
-	mark.get_node("QuantityLabel").text = "-%d" % quantity
+	mark.get_node("QuantityLabel").text = text
 
-# 🔹 Crée le voile rouge de suppression et son étiquette de quantité.
-func _create_delete_mark() -> Panel:
+# 🔹 Crée le voile de couleur et son étiquette de quantité.
+func _create_mark(color: Color) -> Panel:
 	var mark = Panel.new()
-	mark.name = "DeleteMark"
+	mark.name = MARK_NAME
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var style = StyleBoxFlat.new()
-	style.bg_color = Color(0.85, 0.1, 0.1, 0.45)
-	style.border_color = Color(1.0, 0.2, 0.2, 1.0)
+	style.bg_color = Color(color.darkened(0.15), 0.45)
+	style.border_color = color
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(6)
 	mark.add_theme_stylebox_override("panel", style)

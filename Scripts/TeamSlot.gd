@@ -8,6 +8,7 @@ signal slot_clicked(pet_instance)
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const SecretCopy = preload("res://Scripts/SecretCopy.gd")
 
 # --- Références aux Nœuds ---
 @onready var icon_rect: TextureRect = %PetIcon
@@ -42,6 +43,9 @@ func setup(pet_instance_or_null):
 	]
 	SlotBadges.set_frame(self, GameConfig.get_rarity_color(_pet_instance.base_name))
 	icon_rect.texture = PetIconCache.get_icon(_pet_instance.base_name, _pet_instance.type)
+	if not _pet_instance.copy.is_empty():
+		tooltip_text += "\n%s" % SecretCopy.get_finder_text(_pet_instance.copy.finder)
+		SlotBadges.add_number(self, _pet_instance.copy.number)
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---

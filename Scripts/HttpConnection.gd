@@ -11,6 +11,8 @@ var _client: HTTPClient = HTTPClient.new()
 var _host: String = ""
 var _port: int = -1
 var _uses_tls: bool = true
+# La requête en attente a été abandonnée avec close.
+var _is_abandoned: bool = false
 
 
 # --- Méthodes Publiques ---
@@ -32,14 +34,20 @@ func set_address(address: String):
 # La connexion reste ouverte d'une requête à l'autre, pour ne pas refaire l'échange TLS à chaque œuf.
 # is_repeatable : la requête peut partir deux fois sans risque, si le serveur a fermé la connexion entre-temps.
 func send(method: int, path: String, headers: PackedStringArray, body: String, is_repeatable: bool) -> Dictionary:
+	_is_abandoned = false
 	_client.poll()
 	var is_reused = is_repeatable and _client.get_status() == HTTPClient.STATUS_CONNECTED
 	if not is_reused:
 		_client.close()
 	var answer = await _exchange(method, path, headers, body)
-	if answer.status == 0 and is_reused:
+	if answer.status == 0 and is_reused and not _is_abandoned:
 		answer = await _exchange(method, path, headers, body)
 	return answer
+
+# 🔹 Ferme la connexion : la requête en attente s'arrête tout de suite, sans réponse.
+func close():
+	_is_abandoned = true
+	_client.close()
 
 
 # --- Méthodes Internes ---

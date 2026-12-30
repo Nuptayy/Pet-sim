@@ -13,38 +13,44 @@ const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const Dust = preload("res://Scripts/Dust.gd")
 const Activity = preload("res://Scripts/Activity.gd")
 const GameFiles = preload("res://Scripts/GameFiles.gd")
+const TradeTexts = preload("res://Scripts/TradeTexts.gd")
 const CONNECTION_OVERLAY_SCENE = preload("res://Scenes/ConnectionOverlay.tscn")
 const BOOT_SCENE_PATH = "res://Scenes/Boot.tscn"
 const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
 const HEARTBEAT_INTERVAL_MS = 60000
 const EARLY_HEARTBEAT_INTERVAL_MS = 5000
 const QUIT_TIMEOUT_MS = 1500
+# Attente avant de rouvrir la ligne avec le serveur, si elle s'est coupée.
+const LINE_RETRY_MS = 500
+# Pendant le compte à rebours d'un trade : attente entre deux signes de vie, et silence à partir duquel le serveur ne répond plus.
+const PULSE_SECONDS = 0.1
+const LINE_SILENCE_MS = 1000
 # Temps laissé au joueur entre l'annonce d'une nouvelle version et le redémarrage. Plus court que min_offline_seconds : le serveur
 # paie ce temps en entier.
 const UPDATE_NOTICE_SECONDS = 60
-const UPDATE_MESSAGE = "Une nouvelle version du jeu est sortie !\nLe jeu redémarre dans %d s, puis te remet où tu en étais."
-const MANUAL_UPDATE_MESSAGE = "Une nouvelle version du jeu est sortie !\nLa partie s'arrête dans %d s pour que tu l'installes."
+const UPDATE_MESSAGE = "A new version of the game is out!\nThe game restarts in %d s, then puts you back where you were."
+const MANUAL_UPDATE_MESSAGE = "A new version of the game is out!\nThe game stops in %d s so you can install it."
 const MAX_HATCH_ATTEMPTS = 5
 const MAX_DELETED_PETS = 5000
 
 # Messages montrés pour les erreurs du serveur. Les autres viennent d'un bouton cliqué trop tard : rien à dire.
 const ERROR_MESSAGES = {
-	"inventory_full": "Inventaire plein !",
-	"not_enough_coins": "Pas assez de Coins !",
-	"not_enough_gems": "Pas assez de Gems !",
-	"not_enough_dust": "Pas assez de poussière !",
-	"team_full": "Équipe pleine !",
-	"team_locked": "L'équipe est bloquée pendant une ouverture.",
-	"no_pets": "Aucun pet à équiper.",
-	"nothing_equipped": "Ton équipe est vide.",
-	"nothing_to_fuse": "Rien à fusionner.",
-	"pet_locked": "Ce pet est verrouillé.",
-	"egg_unavailable": "Cet œuf n'est plus en vente.",
-	"egg_locked": "Cet œuf s'ouvre avec un rebirth.",
-	"needs_normal_pet": "Garde une place pour un pet normal : tes secrets en ont besoin.",
-	"not_enough_points": "Pas assez de points de prestige !",
-	"nothing_to_gain": "Pas encore de point à gagner.",
-	"server_error": "Erreur du serveur, réessaie plus tard."
+	"inventory_full": "Inventory full!",
+	"not_enough_coins": "Not enough Coins!",
+	"not_enough_gems": "Not enough Gems!",
+	"not_enough_dust": "Not enough dust!",
+	"team_full": "Team full!",
+	"team_locked": "Your team is locked while eggs are hatching.",
+	"no_pets": "No pets to equip.",
+	"nothing_equipped": "Your team is empty.",
+	"nothing_to_fuse": "Nothing to fuse.",
+	"pet_locked": "This pet is locked.",
+	"egg_unavailable": "This egg is no longer for sale.",
+	"egg_locked": "This egg opens with a rebirth.",
+	"needs_normal_pet": "Keep a slot for a normal pet: your secrets need one.",
+	"not_enough_points": "Not enough prestige points!",
+	"nothing_to_gain": "No points to earn yet.",
+	"server_error": "Server error, try again later."
 }
 
 # --- État Interne ---
@@ -59,6 +65,11 @@ var _answered_at_ms: int = 0
 var _offline_summary: Dictionary = {}
 # Heure du redémarrage annoncé au joueur, sur l'horloge du jeu ; 0 : aucune nouvelle version.
 var _restarts_at_ms: int = 0
+# Change à chaque fois que la ligne avec le serveur s'ouvre ou se ferme : celle d'avant s'arrête d'elle-même.
+var _line_number: int = 0
+var _is_listening: bool = false
+var _is_pulsing: bool = false
+var _line_answered_at_ms: int = 0
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -96,6 +107,8 @@ func load_game() -> Dictionary:
 	var result = await _load_state(true)
 	_is_playing = result.ok
 	_end_turn()
+	if result.ok:
+		_open_line()
 	return result
 
 # 🔹 Enregistre les options et ferme le jeu, après avoir dit au revoir au serveur (sans attendre longtemps).
@@ -120,7 +133,7 @@ func get_connection_trouble() -> String:
 	if not is_update_pending():
 		return _server.get_trouble()
 	var message = UPDATE_MESSAGE if GameFiles.is_installed_game() else MANUAL_UPDATE_MESSAGE
-	return message % ceili(maxi(0, _restarts_at_ms - Time.get_ticks_msec()) / 1000.0)
+	return tr(message) % ceili(maxi(0, _restarts_at_ms - Time.get_ticks_msec()) / 1000.0)
 
 # 🔹 Indique si une nouvelle version est sortie pendant la partie : le jeu va redémarrer.
 func is_update_pending() -> bool:
@@ -229,27 +242,32 @@ func _reload_game():
 func hatch(egg_name: String, count: int) -> Dictionary:
 	var result = {}
 	for i in range(MAX_HATCH_ATTEMPTS):
-		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch.bind(egg_name))
+		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch)
 		if result.get("error", "") != "too_fast":
 			break
 		await get_tree().create_timer(GameConfig.hatch_cycle_seconds / DataManager.get_total_speed_boost()).timeout
 	if result.ok:
-		result.pets = _group_by_egg(result.pets)
+		result.pets = _group_by_egg(result.pets, result.get("secret_pets", []))
 	return result
 
-# 🔹 Range les pets d'une ouverture par œuf. Le double donné par un œuf critique suit toujours l'original.
-func _group_by_egg(pets: Array) -> Array:
+# 🔹 Range les pets d'une ouverture par œuf. Le double donné par un œuf critique suit toujours l'original. numbers : numéros
+# d'exemplaire, pour un secret.
+func _group_by_egg(pets: Array, secret_pets: Array) -> Array:
 	var hatched_eggs = []
 	for pet in pets:
 		if pet.get("critical", false):
 			hatched_eggs.back().count += 1
-			continue
-		hatched_eggs.append({
-			"base_name": pet.species,
-			"type": GameConfig.get_type_by_name(pet.type),
-			"to_be_deleted": pet.pet_id == null,
-			"count": 1
-		})
+		else:
+			hatched_eggs.append({
+				"base_name": pet.species,
+				"type": GameConfig.get_type_by_name(pet.type),
+				"to_be_deleted": pet.pet_id == null,
+				"count": 1,
+				"numbers": []
+			})
+		for line in secret_pets:
+			if line[0] == pet.pet_id:
+				hatched_eggs.back().numbers.append(int(line[1]))
 	return hatched_eggs
 
 # 🔹 Équipe un pet.
@@ -276,7 +294,7 @@ func save_team_preset(preset: int) -> Dictionary:
 func load_team_preset(preset: int) -> Dictionary:
 	var result = await _act("/v1/team/presets/load", {"preset": preset}, _apply_team)
 	if result.ok and result.missing > 0:
-		DataManager.notify("Pets qui manquent dans ton inventaire : %d" % result.missing)
+		DataManager.notify(tr("Pets missing from your inventory: %d") % result.missing)
 	return result
 
 # 🔹 Verrouille ou libère tous les pets d'une sorte, y compris ceux que le joueur aura plus tard.
@@ -285,11 +303,11 @@ func set_pet_lock(pet_name: String, type_name: String, is_locked: bool) -> Dicti
 
 # 🔹 Fusionne des pets identiques à partir de l'un d'eux.
 func fuse_pets(base_pet_id: int) -> Dictionary:
-	return await _act("/v1/pets/fuse", {"pet_id": base_pet_id}, _apply_fusion)
+	return await _act("/v1/pets/fuse", {"pet_id": base_pet_id}, _apply_wanted_fusion)
 
 # 🔹 Fusionne en cascade tous les pets non équipés.
 func fuse_all_pets() -> Dictionary:
-	return await _act("/v1/pets/fuse-all", {}, _apply_fusion)
+	return await _act("/v1/pets/fuse-all", {}, _apply_wanted_fusion)
 
 # 🔹 Supprime des pets de l'inventaire, en plusieurs requêtes s'il y en a beaucoup, puis annonce la poussière reçue.
 func delete_pets(pet_ids: Array) -> Dictionary:
@@ -308,9 +326,9 @@ func delete_pets(pet_ids: Array) -> Dictionary:
 func buy_upgrade(upgrade_id: String) -> Dictionary:
 	return await _act("/v1/upgrades/buy", {"upgrade_id": upgrade_id}, _apply_upgrade)
 
-# 🔹 Fabrique une relic, ou lui ajoute un niveau, avec de la poussière.
-func upgrade_relic(relic_id: String) -> Dictionary:
-	return await _act("/v1/relics/upgrade", {"relic_id": relic_id},
+# 🔹 Fabrique une relic, ou lui ajoute un niveau, avec de la poussière. to_max : tous les niveaux que le joueur peut payer.
+func upgrade_relic(relic_id: String, to_max: bool) -> Dictionary:
+	return await _act("/v1/relics/upgrade", {"relic_id": relic_id, "to_max": true} if to_max else {"relic_id": relic_id},
 		func(answer): DataManager.set_relic_level(answer.relic_id, int(answer.level)))
 
 # 🔹 Échange les Coins et les pets normaux contre des points de prestige.
@@ -372,6 +390,10 @@ func set_luck_percent(percent: int) -> Dictionary:
 	return await _act("/v1/settings/luck", {"percent": percent},
 		func(answer): DataManager.luck_percent = int(answer.luck_percent))
 
+# 🔹 Choisit le secret à traquer : son pity monte plus vite (vide : aucun).
+func set_hunted_secret(pet_name: String) -> Dictionary:
+	return await _act("/v1/settings/hunt", {"species": null if pet_name.is_empty() else pet_name},
+		func(answer): DataManager.set_hunted_secret(answer.hunted_secret))
 
 # 🔹 Ouvre ou ferme le profil et l'index du joueur aux autres joueurs.
 func set_private_mode(is_on: bool) -> Dictionary:
@@ -402,18 +424,138 @@ func _browse(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 	return answer
 
 
+# --- Trades ---
+
+# 🔹 Propose un trade à un joueur connecté.
+func invite_to_trade(pseudo: String) -> Dictionary:
+	var answer = await _negotiate("/v1/trade/invite", {"pseudo": pseudo})
+	if answer.ok and DataManager.trade.is_empty():
+		DataManager.notify(tr(TradeTexts.INVITE_SENT) % pseudo)
+	return answer
+
+# 🔹 Accepte ou refuse l'invitation d'un joueur.
+func answer_trade_invite(pseudo: String, is_accepted: bool) -> Dictionary:
+	return await _negotiate("/v1/trade/answer", {"pseudo": pseudo, "accept": is_accepted})
+
+# 🔹 Remplace tout ce que le joueur propose dans son trade.
+func offer_pets(pet_ids: Array) -> Dictionary:
+	return await _negotiate("/v1/trade/offer", {"trade_id": DataManager.trade.id, "pet_ids": pet_ids})
+
+# 🔹 Valide le trade tel qu'il est affiché, ou change d'avis.
+func confirm_trade(is_confirmed: bool) -> Dictionary:
+	var trade = DataManager.trade
+	return await _negotiate("/v1/trade/confirm", {"trade_id": trade.id, "version": trade.version, "confirmed": is_confirmed})
+
+# 🔹 Quitte le trade en cours, ou retire l'invitation envoyée.
+func leave_trade() -> Dictionary:
+	DataManager.forget_trade()
+	return await _negotiate("/v1/trade/leave")
+
+# 🔹 Retourne une page de l'historique des trades, à partir du plus récent, ou de ceux d'avant un trade déjà reçu.
+func get_trade_history(before_id: int = 0) -> Dictionary:
+	return await _browse(HTTPClient.METHOD_POST, "/v1/trade/history", {"before": null if before_id == 0 else before_id})
+
+# 🔹 Envoie une étape d'un trade, montre ce qu'elle change, et un message si elle est refusée.
+func _negotiate(path: String, body: Dictionary = {}) -> Dictionary:
+	var answer = await _browse(HTTPClient.METHOD_POST, path, body)
+	if answer.has("live"):
+		_show_live(answer.live)
+	if not answer.ok and TradeTexts.ERRORS.has(answer.error):
+		DataManager.notify(tr(TradeTexts.ERRORS[answer.error]))
+	return answer
+
+
+# --- Ligne Ouverte ---
+
+# 🔹 Garde une question en attente auprès du serveur tant que la partie dure : il y répond dès qu'un autre joueur fait quelque chose
+# (server/app/live.py). Il voit aussi par là que le jeu est toujours ouvert.
+func _open_line():
+	_close_line()
+	var number = _line_number
+	DataManager.reset_live()
+	while _is_listening:
+		await get_tree().process_frame
+	if number != _line_number:
+		return
+	_is_listening = true
+	while _is_playing and number == _line_number:
+		var answer = await _server.listen(DataManager.live_version)
+		if not _is_playing or number != _line_number:
+			break
+		if answer.ok and not _is_config_outdated(answer):
+			_line_answered_at_ms = Time.get_ticks_msec()
+			_show_live(answer.live)
+			continue
+		# Session à renouveler, nouveaux réglages ou nouvelle version : c'est la connexion principale qui sait quoi faire.
+		if not _is_busy and (answer.ok or answer.error in ["session_expired", "client_outdated"]):
+			_beat()
+		await _wait_on_line(number)
+	_is_listening = false
+
+# 🔹 Indique si le serveur ne répond plus sur la ligne pendant le compte à rebours d'un trade. Hors de là, il se tait jusqu'à 10 s.
+func is_line_silent() -> bool:
+	return Time.get_ticks_msec() - _line_answered_at_ms > LINE_SILENCE_MS
+
+# 🔹 Pendant le compte à rebours d'un trade, envoie sans arrêt des signes de vie au serveur : il voit en une demi-seconde un jeu figé
+# ou sans réseau. Un premier part dès le début du trade, pour que la connexion soit déjà ouverte.
+func _send_pulses():
+	if _is_pulsing:
+		return
+	_is_pulsing = true
+	var is_first = true
+	while _is_playing and not DataManager.trade.is_empty():
+		if not is_first and DataManager.trade.ends_at_ms == 0:
+			await get_tree().process_frame
+			continue
+		is_first = false
+		if (await _server.send_pulse()).ok:
+			_line_answered_at_ms = Time.get_ticks_msec()
+		await get_tree().create_timer(PULSE_SECONDS).timeout
+	_is_pulsing = false
+
+# 🔹 Ferme la ligne : la partie s'arrête.
+func _close_line():
+	_line_number += 1
+	_server.stop_listening()
+
+# 🔹 Attend avant de rouvrir une ligne coupée, sauf si elle n'est plus la bonne.
+func _wait_on_line(number: int):
+	var deadline = Time.get_ticks_msec() + LINE_RETRY_MS
+	while number == _line_number and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+
+# 🔹 Montre où en sont les invitations et le trade du joueur. Un trade qui vient de se faire a changé son inventaire.
+func _show_live(view: Dictionary):
+	var had_trade = not DataManager.trade.is_empty()
+	var notice = DataManager.set_live(view)
+	_send_pulses()
+	if notice.has("kind"):
+		DataManager.notify(TradeTexts.get_notice_text(notice))
+		if notice.kind == TradeTexts.DONE:
+			_refresh_state()
+	elif had_trade and DataManager.trade.is_empty():
+		DataManager.notify(tr(TradeTexts.INTERRUPTED))
+
+# 🔹 Recharge toute la partie : le serveur l'a changée sans que le jeu le demande.
+func _refresh_state():
+	await _take_turn()
+	if _is_playing:
+		var result = await _load_state()
+		if not result.ok and _is_playing:
+			_reload_game()
+	_end_turn()
+
+
 # --- Réponses des Actions ---
 
-# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), met à jour les jauges, puis recopie ce que les conforts ont fait : fusions, équipe et relics.
-func _apply_hatch(answer: Dictionary, egg_name: String):
+# 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), puis recopie ce que les conforts ont fait : fusions, équipe et relics.
+func _apply_hatch(answer: Dictionary):
 	var added = {}
 	for pet in answer.pets:
 		if pet.pet_id != null:
 			added.get_or_add(pet.species, {}).get_or_add(pet.type, []).append(pet.pet_id)
-	DataManager.apply_inventory_change([], added)
+	DataManager.apply_inventory_change([], added, answer.get("secret_pets", []))
 	_apply_discoveries(answer)
-	if answer.has("pity"):
-		DataManager.set_egg_pity(egg_name, answer.pity)
 	if answer.has("fusion"):
 		_apply_fusion(answer.fusion)
 	if answer.has("team"):
@@ -435,8 +577,19 @@ func _apply_lock(answer: Dictionary):
 
 # 🔹 Remplace les pets fusionnés par ceux obtenus.
 func _apply_fusion(answer: Dictionary):
-	DataManager.apply_inventory_change(answer.removed, answer.added)
+	DataManager.apply_inventory_change(answer.removed, answer.added, answer.get("secret_pets", []))
 	_apply_discoveries(answer)
+
+# 🔹 Une fusion demandée par le joueur : annonce aussi celles qui ont sauté un type (Lucky Fusion).
+func _apply_wanted_fusion(answer: Dictionary):
+	_apply_fusion(answer)
+	if answer.get("lucky_fusions", 0) == 0:
+		return
+	if answer.fusions == 1:
+		var pet_name = answer.added.keys()[0]
+		DataManager.notify(tr("Lucky fusion: %s!") % GameConfig.get_pet_label(pet_name, answer.added[pet_name].keys()[0]))
+	else:
+		DataManager.notify(tr("Lucky fusions: %d out of %d!") % [answer.lucky_fusions, answer.fusions])
 
 # 🔹 Retire les pets supprimés.
 func _apply_deletion(answer: Dictionary):
@@ -481,7 +634,7 @@ func _act(path: String, body: Dictionary, apply_answer: Callable) -> Dictionary:
 	if not _is_playing:
 		return {"ok": false, "error": "not_playing"}
 	if not answer.ok and ERROR_MESSAGES.has(answer.error):
-		DataManager.notify(ERROR_MESSAGES[answer.error])
+		DataManager.notify(tr(ERROR_MESSAGES[answer.error]))
 	return answer
 
 # 🔹 Envoie une requête qui ne change pas la partie : seul le temps écoulé est payé.
@@ -496,11 +649,13 @@ func _beat():
 	_end_turn()
 
 # 🔹 Le joueur s'en va : le serveur paie ses dernières secondes et ne le montre plus en ligne. Plus rien ne part ensuite : une
-# requête de plus le remettrait en ligne.
+# requête de plus le remettrait en ligne. La ligne ne se coupe qu'après : avant, elle ferait croire à un plantage.
 func _say_goodbye():
+	_line_number += 1
 	await _take_turn()
 	await _look("/v1/leave")
 	_is_playing = false
+	_server.stop_listening()
 	_end_turn()
 
 # 🔹 Range une réponse. Si la révision n'avance pas de revision_step, la partie a changé sans nous (absence
@@ -528,7 +683,7 @@ func _settle(answer: Dictionary, revision_step: int, apply_answer: Callable = Ca
 
 # 🔹 Demande la configuration, puis les modèles 3D qui manquent sur ce PC.
 func _load_config(on_step: Callable) -> Dictionary:
-	on_step.call("Connexion au serveur...")
+	on_step.call(tr("Connecting to the server..."))
 	var config = await _server.fetch_config()
 	if GameConfig.is_client_outdated(config):
 		return {"ok": false, "error": "client_outdated"}
@@ -537,7 +692,7 @@ func _load_config(on_step: Callable) -> Dictionary:
 	PetIconCache.clear()
 	var missing = ModelLibrary.prepare(GameConfig.models)
 	for i in range(missing.size()):
-		on_step.call("Téléchargement des modèles 3D (%d/%d)..." % [i + 1, missing.size()])
+		on_step.call(tr("Downloading 3D models (%d/%d)...") % [i + 1, missing.size()])
 		var sha256 = GameConfig.models[missing[i]].sha256
 		# Un modèle qui manque n'empêche pas de jouer : le modèle de remplacement s'affiche.
 		if not ModelLibrary.store(missing[i], GameConfig.models[missing[i]], await _server.download_model(sha256)):
@@ -565,6 +720,7 @@ func _is_config_outdated(answer: Dictionary) -> bool:
 func _leave_game(scene_path: String):
 	_is_playing = false
 	_restarts_at_ms = 0
+	_close_line()
 	get_tree().change_scene_to_file(scene_path)
 
 

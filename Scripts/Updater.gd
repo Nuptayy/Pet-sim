@@ -17,10 +17,10 @@ const DISK_RESULTS = [HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RE
 
 # Messages montrés quand la mise à jour échoue.
 const ERROR_MESSAGES = {
-	"unreachable": "GitHub ne répond pas. Vérifie ta connexion, puis réessaie.",
-	"not_published": "La nouvelle version n'est pas encore en ligne. Réessaie dans quelques minutes.",
-	"invalid": "Le fichier reçu n'est pas valide : il n'a pas été installé.",
-	"not_writable": "Impossible d'écrire dans le dossier du jeu. Vérifie la place sur ton disque, puis réessaie."
+	"unreachable": "GitHub isn't responding. Check your connection, then try again.",
+	"not_published": "The new version isn't online yet. Try again in a few minutes.",
+	"invalid": "The downloaded file isn't valid: it wasn't installed.",
+	"not_writable": "Can't write to the game's folder. Check your free disk space, then try again."
 }
 
 # --- État Interne ---

@@ -49,6 +49,7 @@ alignment = 1
 
 [node name="ProfilePseudoLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Header"]
 unique_name_in_owner = true
+auto_translate_mode = 2
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
 
@@ -56,7 +57,7 @@ theme_override_font_sizes/font_size = 28
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.9, 0.5, 1)
-text = "En ligne"
+text = "Online"
 
 [node name="ProfileTitleLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -69,7 +70,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.7, 0.3, 1)
-text = "Mode privé : personne d'autre ne peut ouvrir cette page."
+text = "Private mode: nobody else can open this page."
 horizontal_alignment = 1
 
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
@@ -85,7 +86,7 @@ columns = 2
 [node name="LuckCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Luck totale :"
+text = "Total luck:"
 
 [node name="LuckLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -94,7 +95,7 @@ layout_mode = 2
 [node name="ProfileCoinsCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Coins :"
+text = "Coins:"
 
 [node name="ProfileCoinsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -103,7 +104,7 @@ layout_mode = 2
 [node name="ProfileCoinsPerSecondCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Coins par seconde :"
+text = "Coins per second:"
 
 [node name="ProfileCoinsPerSecondLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -112,7 +113,7 @@ layout_mode = 2
 [node name="ProfileGemsCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Gems :"
+text = "Gems:"
 
 [node name="ProfileGemsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -121,7 +122,7 @@ layout_mode = 2
 [node name="ProfileEggsCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Œufs ouverts :"
+text = "Eggs hatched:"
 
 [node name="ProfileEggsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -130,7 +131,7 @@ layout_mode = 2
 [node name="ProfileTimeCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Temps de jeu :"
+text = "Time played:"
 
 [node name="ProfileTimeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -139,7 +140,7 @@ layout_mode = 2
 [node name="ProfileRarestCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Pet le plus rare :"
+text = "Rarest pet:"
 
 [node name="ProfileRarestLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -148,7 +149,7 @@ layout_mode = 2
 [node name="ProfileIndexCaption" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 modulate = Color(1, 1, 1, 0.7)
-text = "Index :"
+text = "Index:"
 
 [node name="ProfileIndexLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -175,12 +176,17 @@ layout_mode = 2
 theme_override_constants/separation = 12
 alignment = 1
 
+[node name="TradeButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Invite to trade"
+
 [node name="IndexButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Voir l'index"
+text = "View index"
 
 [node name="CloseProfileButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Fermer"
+text = "Close"

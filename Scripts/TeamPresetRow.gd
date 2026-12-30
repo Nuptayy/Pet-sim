@@ -32,13 +32,13 @@ func _ready():
 # 🔹 Associe la ligne à un emplacement d'équipe.
 func setup(preset: int):
 	_preset = preset
-	%NameLabel.text = "Équipe %d" % preset
+	%NameLabel.text = tr("Team %d") % preset
 
 # 🔹 Affiche l'équipe enregistrée. Les pets que le joueur n'a plus sont pâles. is_waiting bloque les boutons.
 func show_team(is_waiting: bool):
 	var pets = _get_pets_with_presence()
 	_show_pets(pets)
-	%StatusLabel.text = "Vide" if pets.is_empty() else ""
+	%StatusLabel.text = "Empty" if pets.is_empty() else ""
 	%LoadButton.show()
 	%LoadButton.disabled = is_waiting or not pets.any(func(pet): return pet.is_owned)
 	%SaveButton.show()
@@ -48,14 +48,14 @@ func show_team(is_waiting: bool):
 # 🔹 Affiche un emplacement pas encore acheté. Seul le premier de la liste est en vente.
 func show_locked(is_for_sale: bool, is_waiting: bool):
 	_show_pets([])
-	%StatusLabel.text = "" if is_for_sale else "Verrouillée"
+	%StatusLabel.text = "" if is_for_sale else "Locked"
 	%LoadButton.hide()
 	%SaveButton.hide()
 	%BuyButton.visible = is_for_sale
 	if is_for_sale:
 		var cost = DataManager.get_upgrade_cost("team_presets")
 		var requirement = TreeTexts.get_requirement_text("team_presets")
-		%BuyButton.text = "Acheter : %s Gems" % NumberFormat.format_exact(cost) if requirement.is_empty() else requirement
+		%BuyButton.text = tr("Buy: %s Gems") % NumberFormat.format_exact(cost) if requirement.is_empty() else requirement
 		%BuyButton.disabled = is_waiting or DataManager.gems < cost or not requirement.is_empty()
 
 
@@ -87,5 +87,5 @@ func _show_pets(pets: Array):
 		icon.tooltip_text = GameConfig.get_pet_label(pet.base_name, pet.type_name)
 		if not pet.is_owned:
 			icon.modulate = MISSING_PET_COLOR
-			icon.tooltip_text += "\nPlus dans ton inventaire"
+			icon.tooltip_text += "\n" + tr("No longer in your inventory")
 		%PetIcons.add_child(icon)

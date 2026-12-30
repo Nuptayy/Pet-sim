@@ -43,7 +43,7 @@ func _on_visibility_changed():
 		pseudo_label.text = ""
 		message_label.text = AccountMessages.get_text(result)
 		return
-	pseudo_label.text = "Connecté : %s" % result.pseudo
+	pseudo_label.text = tr("Logged in as %s") % result.pseudo
 
 # 🔹 Déconnecte ce PC : la partie reste sur le serveur.
 func _on_logout_pressed():
@@ -53,10 +53,10 @@ func _on_logout_pressed():
 # 🔹 Change le mot de passe si les deux saisies sont identiques.
 func _on_change_password_pressed():
 	if old_password_edit.text.is_empty() or new_password_edit.text.is_empty():
-		message_label.text = "Écris ton mot de passe actuel et le nouveau."
+		message_label.text = "Enter your current password and the new one."
 		return
 	if new_password_edit.text != confirmation_edit.text:
-		message_label.text = "Les deux nouveaux mots de passe sont différents."
+		message_label.text = "The two new passwords don't match."
 		return
 	_set_waiting(true)
 	var result = await Backend.change_password(old_password_edit.text, new_password_edit.text)
@@ -65,15 +65,15 @@ func _on_change_password_pressed():
 		message_label.text = AccountMessages.get_text(result)
 		if result.error == "unreachable":
 			# La réponse a pu se perdre après le changement.
-			message_label.text += "\nS'il faut te reconnecter, essaie d'abord le nouveau mot de passe."
+			message_label.text += "\n" + tr("If you have to log in again, try the new password first.")
 		return
 	_clear_passwords()
-	message_label.text = "Mot de passe changé. Tes autres appareils sont déconnectés."
+	message_label.text = "Password changed. Your other devices have been logged out."
 
 # 🔹 Demande une confirmation avant de supprimer le compte.
 func _on_delete_pressed():
 	if delete_password_edit.text.is_empty():
-		message_label.text = "Écris ton mot de passe pour supprimer ton compte."
+		message_label.text = "Enter your password to delete your account."
 		return
 	delete_dialog.popup_centered()
 	delete_dialog.get_cancel_button().grab_focus()
@@ -93,7 +93,7 @@ func _on_delete_confirmed():
 func _set_waiting(is_waiting: bool):
 	for button in [%LogoutButton, %ChangePasswordButton, %DeleteButton, %BackButton]:
 		button.disabled = is_waiting
-	message_label.text = "Un instant..." if is_waiting else ""
+	message_label.text = "One moment..." if is_waiting else ""
 
 # 🔹 Vide les champs de mot de passe.
 func _clear_passwords():

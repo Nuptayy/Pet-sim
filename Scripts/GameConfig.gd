@@ -60,6 +60,11 @@ var min_offline_seconds: int = 0
 var secret_rarity: String = ""
 var secret_power: float = 0.0
 var secret_power_step: float = 0.0
+# Streak : œufs à ouvrir d'affilée pour avoir tout son bonus, et pause qui remet la série à zéro. Lucky Eggs : ce qui multiplie la luck
+# d'une ouverture chanceuse.
+var streak_full_eggs: int = 1
+var streak_break_seconds: int = 0
+var lucky_luck: float = 1.0
 
 
 # --- Lecture de la Configuration ---
@@ -103,6 +108,9 @@ func _read_constants(constants: Dictionary):
 	secret_rarity = constants.secret_rarity
 	secret_power = float(constants.secret_power)
 	secret_power_step = float(constants.secret_power_step)
+	streak_full_eggs = int(constants.get("streak_full_eggs", 1))
+	streak_break_seconds = int(constants.get("streak_break_seconds", 0))
+	lucky_luck = float(constants.get("lucky_luck", 1.0))
 
 # 🔹 Lit les raretés (couleur, ordre, seuil de chance, et poussière d'un pet supprimé).
 func _read_rarities(entries: Array):
@@ -175,13 +183,15 @@ func _read_prestige(entry: Dictionary):
 		"floors": entry.floors.map(func(floor_def): return [floor_def.gate] + floor_def.nodes)
 	}
 
-# 🔹 Lit les rebirths : le prix de chacun en points, ce qu'ils multiplient pour toujours, et le confort que donne chacun des premiers.
+# 🔹 Lit les rebirths : le prix de chacun en points, ce qu'ils multiplient pour toujours, le confort que donne chacun des premiers, et
+# les autres cadeaux {rebirths, effect, value}, à partir d'un certain nombre de rebirths.
 func _read_rebirth(entry: Dictionary):
 	rebirth = {
 		"costs": entry.costs.map(func(cost): return int(cost)),
 		"coins": float(entry.coins),
 		"secret_luck": float(entry.secret_luck),
-		"comforts": entry.comforts
+		"comforts": entry.comforts,
+		"gifts": entry.get("gifts", []).map(func(gift): return {"rebirths": int(gift.rebirths), "effect": gift.effect, "value": float(gift.value)})
 	}
 
 # 🔹 Lit les succès et leurs paliers (aucun avec un serveur plus ancien).
@@ -202,13 +212,12 @@ func _read_achievements(entries: Dictionary):
 			})
 		}
 
-# 🔹 Lit les relics, fabriquées avec de la poussière.
+# 🔹 Lit les relics, fabriquées avec de la poussière. levels_per_type : 0 pour une relic sans fin.
 func _read_relics(entries: Dictionary):
 	relics = {}
 	for relic_id in entries:
 		var relic = entries[relic_id].duplicate()
-		relic.base_cost = int(relic.base_cost)
-		relic.levels_per_type = int(relic.levels_per_type)
+		relic.levels_per_type = 0 if relic.levels_per_type == null else int(relic.levels_per_type)
 		relics[relic_id] = relic
 
 # 🔹 Retourne l'identifiant d'un modèle 3D, ou une chaîne vide pour le modèle de remplacement.
@@ -331,6 +340,16 @@ func get_secret_strength(pet_base_name: String, pet_type_info: Dictionary) -> fl
 	var rarity_steps = maxi(0, get_rarity_order(pet_base_name) - rarities[secret_rarity].order)
 	return secret_power + secret_power_step * (rarity_steps + pet_type_info.order)
 
+# 🔹 Indique si un pet {base_name, type} est meilleur qu'un autre : les secrets d'abord, du plus fort au plus faible, puis les pets
+# normaux, de celui qui rapporte le plus de Coins à celui qui en rapporte le moins. À égalité, le plus rare. Même ordre que best_rank
+# sur le serveur.
+func is_better_pet(pet: Dictionary, other: Dictionary) -> bool:
+	return _rate_pet(pet) > _rate_pet(other)
+
+# 🔹 Note un pet pour le comparer à un autre : sa force (0 pour un pet normal), ses Coins, puis sa rareté.
+func _rate_pet(pet: Dictionary) -> Array:
+	return [get_secret_strength(pet.base_name, pet.type), calculate_final_stats(pet.base_name, pet.type).CoinBoost, -get_combined_chance(pet)]
+
 
 # --- Gem Tree ---
 
@@ -366,28 +385,41 @@ func get_prestige_node(floor_number: int, rank: int) -> Dictionary:
 # --- Relics ---
 #
 # level : niveaux déjà achetés, tous types compris (0 : pas encore fabriquée). Une relic passe au type suivant tous les
-# levels_per_type niveaux. Mêmes calculs que la classe Relic du serveur.
+# levels_per_type niveaux. Une relic sans fin garde le même : une seule poussière la paie, et son prix monte toujours. Mêmes calculs
+# que la classe Relic du serveur.
 
-# 🔹 Retourne le niveau maximum d'une relic.
+# 🔹 Indique si une relic n'a pas de dernier niveau.
+func is_relic_endless(relic_id: String) -> bool:
+	return relics[relic_id].levels_per_type == 0
+
+# 🔹 Retourne le niveau maximum d'une relic qui évolue.
 func get_relic_max_level(relic_id: String) -> int:
 	return relics[relic_id].levels_per_type * relics[relic_id].increase_per_level.size()
 
-# 🔹 Retourne le type d'une relic. Tant qu'elle n'est pas fabriquée, c'est le type de base.
+# 🔹 Indique si une relic n'a plus de niveau à acheter.
+func is_relic_maxed(relic_id: String, level: int) -> bool:
+	return not is_relic_endless(relic_id) and level >= get_relic_max_level(relic_id)
+
+# 🔹 Retourne le type d'une relic. Tant qu'elle n'est pas fabriquée, c'est celui de son premier niveau.
 func get_relic_type(relic_id: String, level: int) -> String:
-	return get_relic_dust_type(relic_id, clampi(level, 1, get_relic_max_level(relic_id)) - 1)
+	var last_level = level if is_relic_endless(relic_id) else mini(level, get_relic_max_level(relic_id))
+	return get_relic_dust_type(relic_id, maxi(last_level, 1) - 1)
 
 # 🔹 Retourne le type de la poussière qui paie le niveau suivant d'une relic.
 func get_relic_dust_type(relic_id: String, level: int) -> String:
-	return pet_types[level / relics[relic_id].levels_per_type].name
+	var type_names = relics[relic_id].increase_per_level.keys()
+	return type_names[0] if is_relic_endless(relic_id) else type_names[level / relics[relic_id].levels_per_type]
 
-# 🔹 Retourne le prix du niveau suivant d'une relic, en poussière.
-func get_relic_cost(relic_id: String, level: int) -> int:
+# 🔹 Retourne le prix du niveau suivant d'une relic, en poussière : un nombre entier, mais parfois trop grand pour un int.
+func get_relic_cost(relic_id: String, level: int) -> float:
 	var relic = relics[relic_id]
-	return int(relic.base_cost * pow(relic.cost_increase_factor, level % relic.levels_per_type))
+	return floorf(relic.base_cost * pow(relic.cost_increase_factor, level if is_relic_endless(relic_id) else level % relic.levels_per_type))
 
 # 🔹 Retourne le bonus donné par tous les niveaux d'une relic (0.05 pour +5 %).
 func get_relic_bonus(relic_id: String, level: int) -> float:
 	var relic = relics[relic_id]
+	if is_relic_endless(relic_id):
+		return level * relic.increase_per_level.values()[0]
 	var total_bonus = 0.0
 	for i in range(relic.increase_per_level.size()):
 		total_bonus += relic.increase_per_level[pet_types[i].name] * clampi(level - i * relic.levels_per_type, 0, relic.levels_per_type)

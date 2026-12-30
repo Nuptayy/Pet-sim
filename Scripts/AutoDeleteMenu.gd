@@ -22,7 +22,7 @@ func _ready():
 # 🔹 Ouvre et configure le menu pour un œuf spécifique.
 func open_for_egg(egg_name: String):
 	current_egg_name = egg_name
-	%EggNameLabel.text = "Auto-Delete pour %s" % egg_name
+	%EggNameLabel.text = tr("Auto-delete for %s") % egg_name
 	var rarity_list_container = %RarityList
 	for child in rarity_list_container.get_children():
 		child.free()

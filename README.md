@@ -13,7 +13,7 @@ It's a personal project, I'm the only one working on it, and it's not meant to b
 Windows (64-bit) only for now:
 
 1. Download `egg-opening-simulator-x.y.z-windows.zip` from the [latest release](https://github.com/Nuptayy/Pet-sim/releases/latest) (the two `update` files are for the game itself).
-2. Open it, run `Egg Opening Simulator.exe` and click *Installer*. The game gets its own folder and a shortcut on your desktop, no admin rights needed. You can also play without installing it.
+2. Open it, run `Egg Opening Simulator.exe` and click *Install*. The game gets its own folder and a shortcut on your desktop, no admin rights needed. You can also play without installing it.
 3. Create an account and open your first egg.
 
 Once installed, the game updates itself: when a new version is out, it downloads it from the releases of this repo, checks that it really comes from me, then restarts. To uninstall it, delete the shortcut and the `%LOCALAPPDATA%\Programs\Egg Opening Simulator` folder.
@@ -22,16 +22,17 @@ Windows may show a "Windows protected your PC" warning the first time because th
 
 ## What's in the game right now
 
-- **Eggs** : 15 of them, 8 open from the start and one more with each rebirth. Open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the rarest pets you kept.
+- **Eggs** : 15 of them, 8 open from the start and one more with each rebirth. Open 1, open max, or auto-open. Each egg has its own pet pool and drop chances. When a long auto-open ends, a recap shows the best pets you kept, secret ones first.
 - **Pets** : every pet has a rarity and a type (Classic, Golden, Rainbow, Glitch, Cosmic). Rarer types have a shader effect and better stats.
 - **Team** : equip pets to boost your coins/s, gems/s and luck. Save up to 5 teams and switch between them.
-- **Fusion** : 10 pets of the same type make 1 pet of the next type.
-- **Index** : keeps track of every pet you discovered, type by type, with a reward when you complete an egg: gems, luck, rare type luck or secret luck. New finds get a badge, and secret pets never count against you.
-- **Secret pets** : absurdly rare, never lost, and as strong as a multiple of the best normal pet in your team, so they never get old.
-- **Dust and relics** : every egg you open and every pet you delete gives dust, one kind per pet type. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic.
-- **Gem Tree** : 14 linked permanent upgrades paid with gems (team slots, hatch amount, hatch speed, luck, secret luck, coins, gems, dust, inventory size, offline rewards...). Each one opens the next.
+- **Fusion** : 10 pets of the same type make 1 pet of the next type, and a lucky fusion skips one.
+- **Index** : keeps track of every pet you discovered, type by type, with a reward when you complete an egg: gems, luck, rare type luck or secret luck. New finds get a badge, and secret pets never count against you. Only the eggs you open and the fusions you make fill it, not the pets you get in a trade.
+- **Secret pets** : absurdly rare, never lost, and as strong as a multiple of the best normal pet in your team, so they never get old. Every copy is numbered across all players and remembers who found it.
+- **Trades** : invite an online player, pick the pets you give (secret ones too), and watch the other side update live. Both have to confirm, then you still have 5 seconds to change your mind, and any change cancels both confirmations. If a game closes or crashes before the end, the trade is cancelled on the spot and nothing is exchanged. Every trade you ever made stays in your history.
+- **Dust and relics** : every egg you open and every pet you delete gives dust, one kind per pet type. Spend it in the workshop on permanent relics (coins, gems, rare types, dust) that evolve like the pets do, from Classic to Cosmic. Five more, one per kind of dust, never stop leveling up.
+- **Gem Tree** : 19 linked permanent upgrades paid with gems (team slots, hatch amount, hatch speed, luck, secret luck, coins, gems, dust, inventory size, offline rewards, hatch streaks, lucky eggs, mega criticals, lucky fusions, a coin bonus for your index...). Each one opens the next.
 - **Prestige** : trade your coins and normal pets for prestige points, and spend them in a tree that keeps growing: 10 nodes per floor, then a wall.
-- **Rebirth** : the wall at the very top. It resets the prestige tree too, for coin and secret luck multipliers you keep forever, a new egg, one more floor, and automation (best team, fusions, relics, then prestiges).
+- **Rebirth** : the wall at the very top. It resets the prestige tree too, for coin and secret luck multipliers you keep forever, a new egg, one more floor, and automation (best team, fusions, relics, then prestiges). The last ones let you track the secret pet of your choice (its pity builds up twice as fast), equip 5 more pets, earn more while you're away, then keep all your pets when you prestige.
 - **Achievements** : tiers and one-off feats that give gems, a title to show off, and permanent luck for the hardest ones.
 - **Leaderboards** : eggs opened (all time and this week), rarest pet, coins, gems, playtime and more. Your username is always listed.
 - **Player profiles** : open someone's profile from a leaderboard, the list of online players or a search, and browse their index. Private mode closes your own profile and index to others.
@@ -39,6 +40,7 @@ Windows may show a "Windows protected your PC" warning the first time because th
 - **Lock** : protect a pet you want to keep. Every copy of it, even the ones you hatch later, can't be deleted (auto-delete included) or fused until you unlock it.
 - **Offline rewards** : once unlocked, the game keeps hatching while it's closed.
 - **Account** : sign up with a username, an email and a password, then find your progress on any PC. You can change the password or delete the account (and everything with it) from the main menu.
+- **Languages** : the game is in English. French is one click away in the options, and it switches without losing what you were doing.
 - **Stats page, options, in-game menu**, the usual stuff.
 
 ## Content

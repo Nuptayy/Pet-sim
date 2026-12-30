@@ -4,7 +4,7 @@ extends "res://Scripts/OverlayMenu.gd"
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const ROW_SCENE = preload("res://Scenes/AchievementRow.tscn")
-const NO_TITLE_TEXT = "Aucun"
+const NO_TITLE_TEXT = "None"
 
 # --- État ---
 var _rows: Array = []

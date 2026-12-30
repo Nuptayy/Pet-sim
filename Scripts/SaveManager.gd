@@ -3,6 +3,7 @@
 extends Node
 
 # --- Constantes ---
+const Language = preload("res://Scripts/Language.gd")
 const SAVE_DIR = "user://saves"
 const SETTINGS_PATH = "user://saves/settings.cfg"
 
@@ -15,6 +16,7 @@ const DEFAULT_SETTINGS = {
 	"display/vsync_mode": DisplayServer.VSYNC_ENABLED,
 	"display/fps_limit": 0,
 	"display/quality_index": 2,
+	"display/language": Language.DEFAULT,
 	"gameplay/confirm_delete": true
 }
 
@@ -23,6 +25,10 @@ var _settings: ConfigFile
 
 
 # --- Fonctions du Cycle de Vie Godot ---
+
+# 🔹 Met le jeu dans la langue du joueur, avant le premier écran.
+func _ready():
+	Language.apply(load_setting("display/language", DEFAULT_SETTINGS["display/language"]))
 
 # 🔹 Enregistre les options quand l'application passe en arrière-plan (mobile) : elle peut être fermée sans prévenir.
 func _notification(what: int):

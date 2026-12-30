@@ -47,12 +47,23 @@ vertical_alignment = 1
 [node name="HSeparator" type="HSeparator" parent="VBoxContainer"]
 layout_mode = 2
 
+[node name="LanguageRow" type="HBoxContainer" parent="VBoxContainer"]
+layout_mode = 2
+
+[node name="Label" type="Label" parent="VBoxContainer/LanguageRow"]
+layout_mode = 2
+text = "Language"
+
+[node name="LanguageButton" type="OptionButton" parent="VBoxContainer/LanguageRow"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="HBoxContainer" type="HBoxContainer" parent="VBoxContainer"]
 layout_mode = 2
 
 [node name="Label" type="Label" parent="VBoxContainer/HBoxContainer"]
 layout_mode = 2
-text = "Affichage"
+text = "Display"
 
 [node name="DisplayModeButton" type="OptionButton" parent="VBoxContainer/HBoxContainer"]
 unique_name_in_owner = true
@@ -66,7 +77,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="VBoxContainer/HBoxContainer2"]
 layout_mode = 2
-text = "Qualité Graphique"
+text = "Graphics quality"
 
 [node name="QualityButton" type="OptionButton" parent="VBoxContainer/HBoxContainer2"]
 unique_name_in_owner = true
@@ -82,7 +93,7 @@ layout_mode = 2
 
 [node name="Label" type="Label" parent="VBoxContainer/HBoxContainer3"]
 layout_mode = 2
-text = "Limite de FPS"
+text = "FPS limit"
 
 [node name="FpsLimitButton" type="OptionButton" parent="VBoxContainer/HBoxContainer3"]
 unique_name_in_owner = true
@@ -94,26 +105,26 @@ layout_mode = 2
 [node name="ConfirmDeleteCheckbox" type="CheckBox" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Confirmer avant de supprimer"
+text = "Confirm before deleting"
 
 [node name="PrivateModeCheckbox" type="CheckBox" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Les autres joueurs ne peuvent plus ouvrir ton profil ni ton index,
-et tu n'es plus dans la liste des joueurs connectés.
-Tu restes visible dans les classements."
-text = "Mode privé"
+tooltip_text = "Other players can no longer open your profile or your index,
+and you no longer show up in the list of online players.
+You still appear on the leaderboards."
+text = "Private mode"
 
 [node name="LuckSettings" type="HBoxContainer" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Part de tes bonus de luck utilisée pour ouvrir les œufs.
-Avec beaucoup de luck, les pets communs disparaissent des œufs :
-baisse ce réglage pour les retrouver."
+tooltip_text = "How much of your luck bonuses is used to hatch eggs.
+With a lot of luck, common pets disappear from the eggs:
+lower this setting to find them again."
 
 [node name="Label" type="Label" parent="VBoxContainer/LuckSettings"]
 layout_mode = 2
-text = "Luck utilisée"
+text = "Luck used"
 
 [node name="LuckSlider" type="HSlider" parent="VBoxContainer/LuckSettings"]
 unique_name_in_owner = true
@@ -136,9 +147,9 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Ce réglage compte aussi quand le jeu est fermé !
-Les œufs ouverts hors ligne utilisent la luck choisie ici :
-pense à la remonter avant de partir."
+tooltip_text = "This setting also counts while the game is closed!
+Eggs hatched offline use the luck chosen here:
+remember to raise it before you leave."
 mouse_filter = 0
 theme_override_font_sizes/font_size = 15
 theme_override_styles/normal = SubResource("StyleBoxFlat_notice")
@@ -157,4 +168,4 @@ layout_mode = 2
 [node name="BackButton" type="Button" parent="VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Retour"
+text = "Back"

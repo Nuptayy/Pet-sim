@@ -5,7 +5,10 @@ extends PanelContainer
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const OtherPets = preload("res://Scripts/OtherPets.gd")
+const SecretCopy = preload("res://Scripts/SecretCopy.gd")
 const SECRET_BORDER_WIDTH = 2
+# Largeur de la case dans un profil : cinq par ligne. Un nom trop long passe à la ligne.
+const OTHER_PLAYER_WIDTH = 160.0
 
 # --- Références aux Nœuds ---
 @onready var pet_name_label: Label = %PetNameLabel
@@ -23,10 +26,16 @@ func setup(pet_name: String, type_info: Dictionary, is_discovered: bool):
 	pet_name_label.text = "???"
 	icon_rect.texture = PetIconCache.get_icon(pet_name, {}, true)
 
-# 🔹 Montre un pet d'un autre joueur, avec son type. Un secret que le joueur n'a pas trouvé reste caché.
-func setup_other_player_pet(pet_name: String, type_name: String):
-	pet_name_label.text = OtherPets.get_label(pet_name, type_name)
-	icon_rect.texture = OtherPets.get_icon(pet_name, type_name)
+# 🔹 Montre un pet d'un autre joueur : [espèce, type], et pour un secret, son numéro et le pseudo de celui qui l'a trouvé, à lire
+# en passant la souris dessus. Un secret que le joueur n'a pas trouvé reste caché.
+func setup_other_player_pet(pet: Array):
+	pet_name_label.text = OtherPets.get_label(pet[0], pet[1])
+	pet_name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pet_name_label.custom_minimum_size.x = OTHER_PLAYER_WIDTH
+	icon_rect.texture = OtherPets.get_icon(pet[0], pet[1])
+	if pet.size() > 2:
+		SlotBadges.add_number(icon_rect, int(pet[2]))
+		tooltip_text = SecretCopy.get_finder_text(pet[3])
 
 # 🔹 Entoure la case d'un pet secret et la marque d'un tampon : il ne compte pas pour finir l'œuf.
 func mark_as_secret():

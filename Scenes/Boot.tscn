@@ -36,7 +36,7 @@ theme_override_constants/separation = 20
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_font_sizes/font_size = 28
-text = "Connexion au serveur..."
+text = "Connecting to the server..."
 horizontal_alignment = 1
 
 [node name="ProgressBar" type="ProgressBar" parent="CenterContainer/VBoxContainer"]
@@ -55,7 +55,7 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Installer"
+text = "Install"
 
 [node name="PlayButton" type="Button" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -63,7 +63,7 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Jouer sans installer"
+text = "Play without installing"
 
 [node name="RetryButton" type="Button" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -71,7 +71,7 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Réessayer"
+text = "Try again"
 
 [node name="DownloadButton" type="Button" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -79,7 +79,7 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Télécharger la nouvelle version"
+text = "Download the new version"
 
 [node name="QuitButton" type="Button" parent="CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -87,4 +87,4 @@ visible = false
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Quitter"
+text = "Quit"

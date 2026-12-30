@@ -49,7 +49,7 @@ layout_mode = 2
 
 [node name="StorageLabel" type="Label" parent="MarginContainer/VBoxContainer/Header" unique_id=2017450542]
 layout_mode = 2
-text = "Storage"
+text = "Inventory"
 
 [node name="PetCountLabel" type="Label" parent="MarginContainer/VBoxContainer/Header" unique_id=345208299]
 unique_name_in_owner = true
@@ -64,13 +64,13 @@ text = "Fuse All"
 [node name="SortByButton" type="Button" parent="MarginContainer/VBoxContainer/Header" unique_id=1794265392]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Trier par: Rarity"
+text = "Sort by: Rarity"
 
 [node name="SearchBar" type="LineEdit" parent="MarginContainer/VBoxContainer" unique_id=923190323]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-placeholder_text = "🔍 Rechercher un pet ou un type..."
+placeholder_text = "🔍 Search for a pet or a type..."
 
 [node name="MainContent" type="HBoxContainer" parent="MarginContainer/VBoxContainer" unique_id=1113085853]
 layout_mode = 2
@@ -125,6 +125,43 @@ layout_mode = 2
 size_flags_horizontal = 4
 size_flags_vertical = 1
 
+[node name="CopyBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+
+[node name="Row" type="HBoxContainer" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer/CopyBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+alignment = 1
+
+[node name="PreviousCopyButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer/CopyBox/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+tooltip_text = "Show your previous copy"
+text = "<"
+
+[node name="CopyLabel" type="Label" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer/CopyBox/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.83, 0.23, 1)
+theme_override_font_sizes/font_size = 22
+text = "#3"
+
+[node name="NextCopyButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer/CopyBox/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 0)
+layout_mode = 2
+tooltip_text = "Show your next copy"
+text = ">"
+
+[node name="FinderLabel" type="Label" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer/CopyBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+horizontal_alignment = 1
+
 [node name="HSeparator" type="HSeparator" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer" unique_id=2121079082]
 layout_mode = 2
 
@@ -171,8 +208,8 @@ text = "Equip"
 [node name="LockButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer" unique_id=1387402951]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "Un pet verrouillé n'est ni supprimé (auto-delete compris), ni fusionné. Le verrou vaut pour toute la sorte, même les pets obtenus plus tard."
-text = "Verrouiller"
+tooltip_text = "A locked pet is never deleted (auto-delete included) or fused. The lock covers every copy of it, even the ones you get later."
+text = "Lock"
 
 [node name="DeleteButton" type="Button" parent="MarginContainer/VBoxContainer/MainContent/DetailsPanel/VBoxContainer" unique_id=210211586]
 unique_name_in_owner = true

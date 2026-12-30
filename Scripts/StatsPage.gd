@@ -33,10 +33,11 @@ func _refresh_if_visible():
 # 🔹 Remplit tous les labels de la page avec l'état actuel du joueur.
 func _update_all_stats():
 	%TimePlayedLabel.text = NumberFormat.format_duration(DataManager.time_played)
-	%EggsHatchedLabel.text = str(DataManager.eggs_hatched)
+	%EggsHatchedLabel.text = NumberFormat.format_exact(DataManager.eggs_hatched)
+	%StreakLabel.text = NumberFormat.format_exact(DataManager.streak)
 	%CurrentLuckLabel.text = NumberFormat.format_multiplier(DataManager.get_total_luck_boost())
 	if DataManager.luck_percent < 100:
-		%CurrentLuckLabel.text += "  (réglée à %d%%)" % DataManager.luck_percent
+		%CurrentLuckLabel.text += "  " + tr("(set to %d%%)") % DataManager.luck_percent
 	%SecretLuckLabel.text = NumberFormat.format_multiplier(DataManager.get_secret_luck_boost())
 	%HatchSpeedLabel.text = NumberFormat.format_multiplier(DataManager.get_total_speed_boost())
 	%CriticalChanceLabel.text = "%.1f%%" % (100.0 * DataManager.get_critical_chance())
@@ -50,12 +51,12 @@ func _update_all_stats():
 	var finished_eggs = DataManager.get_finished_eggs(DataManager.get_all_types())
 	%FinishedEggsLabel.text = "%d / %d" % [finished_eggs.done, finished_eggs.total]
 	%RarestPetLabel.text = _get_rarest_pet_text()
-	%PlayerTitleLabel.text = "Aucun" if DataManager.title.is_empty() else DataManager.get_title_text()
+	%PlayerTitleLabel.text = "None" if DataManager.title.is_empty() else DataManager.get_title_text()
 
 # 🔹 Retourne le texte décrivant le pet le plus rare jamais obtenu.
 func _get_rarest_pet_text() -> String:
 	var rarest_pet = DataManager.rarest_pet_ever_owned
 	if rarest_pet.is_empty():
-		return "N/A"
+		return "None"
 	var chance_text = NumberFormat.format_chance(GameConfig.get_combined_chance(rarest_pet))
 	return "%s\n%s" % [GameConfig.get_pet_label(rarest_pet.base_name, rarest_pet.type.name), chance_text]

@@ -1,0 +1,197 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://Scripts/TradeScreen.gd" id="1_trade"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
+bg_color = Color(0.17, 0.17, 0.17, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_box"]
+content_margin_left = 10.0
+content_margin_top = 10.0
+content_margin_right = 10.0
+content_margin_bottom = 10.0
+bg_color = Color(0.12, 0.12, 0.12, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[node name="TradeScreen" type="ColorRect"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.75)
+script = ExtResource("1_trade")
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(1720, 960)
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
+
+[node name="MarginContainer" type="MarginContainer" parent="CenterContainer/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="HeaderLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+horizontal_alignment = 1
+
+[node name="Columns" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="InventoryBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns"]
+custom_minimum_size = Vector2(580, 0)
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="InventoryTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/InventoryBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+text = "Your inventory"
+horizontal_alignment = 1
+
+[node name="SearchEdit" type="LineEdit" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/InventoryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+placeholder_text = "Search for a name, a type or a rarity"
+clear_button_enabled = true
+
+[node name="ScrollContainer" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/InventoryBox"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="InventoryPets" type="HFlowContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/InventoryBox/ScrollContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
+[node name="HintLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/InventoryBox"]
+modulate = Color(1, 1, 1, 0.7)
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+text = "Click a pet to give it, click it again to take it back.
+Locked pets can't be given."
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="VSeparator" type="VSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns"]
+layout_mode = 2
+
+[node name="GivenBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="GivenTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/GivenBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Box" type="PanelContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/GivenBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_box")
+
+[node name="GivenScroll" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/GivenBox/Box"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="GivenPets" type="HFlowContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/GivenBox/Box/GivenScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 12
+alignment = 1
+
+[node name="ConfirmButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/GivenBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+clip_text = true
+
+[node name="ReceivedBox" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="ReceivedTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/ReceivedBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
+clip_text = true
+
+[node name="Box" type="PanelContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/ReceivedBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_box")
+
+[node name="ReceivedScroll" type="ScrollContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/ReceivedBox/Box"]
+layout_mode = 2
+horizontal_scroll_mode = 0
+
+[node name="ReceivedPets" type="HFlowContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/ReceivedBox/Box/ReceivedScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 12
+alignment = 1
+
+[node name="PartnerButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/ReceivedBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 60)
+layout_mode = 2
+focus_mode = 0
+theme_override_font_sizes/font_size = 20
+disabled = true
+clip_text = true
+
+[node name="StatusLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+horizontal_alignment = 1
+
+[node name="LeaveButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+text = "Leave the trade"

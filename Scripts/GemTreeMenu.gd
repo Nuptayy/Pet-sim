@@ -92,7 +92,7 @@ func _refresh_node(upgrade_id: String):
 	var details = "MAX"
 	if not is_open:
 		var requires = GameConfig.gem_upgrades[upgrade_id].requires
-		details = "%s %d" % [GameConfig.gem_upgrades[requires.upgrade].name, requires.level]
+		details = "%s %d" % [tr(GameConfig.gem_upgrades[requires.upgrade].name), requires.level]
 	elif not is_maxed:
 		details = "%d / %d  •  %s" % [
 			DataManager.get_upgrade_level(upgrade_id), GameConfig.get_upgrade_max_level(upgrade_id),
@@ -113,20 +113,23 @@ func _refresh_details():
 		return
 	var level = DataManager.get_upgrade_level(_selected_id)
 	var is_maxed = DataManager.is_upgrade_maxed(_selected_id)
-	var status = "Niveau %d / %d" % [level, GameConfig.get_upgrade_max_level(_selected_id)]
+	var status = tr("Level %d / %d") % [level, GameConfig.get_upgrade_max_level(_selected_id)]
 	var bonus_text = TreeTexts.get_upgrade_bonus_text(_selected_id, level)
 	if not bonus_text.is_empty():
 		status += "\n%s" % bonus_text
 		if not is_maxed:
 			status += "  →  %s" % TreeTexts.get_upgrade_bonus_text(_selected_id, level + 1)
+	var effect_text = TreeTexts.get_current_effect_text(_selected_id)
+	if not effect_text.is_empty():
+		status += "\n%s" % effect_text
 	var upgrade_def = GameConfig.gem_upgrades[_selected_id]
 	%Details.show_node(TreeTexts.get_icon(_selected_id), upgrade_def.name, upgrade_def.description, status, TreeTexts.get_requirement_text(_selected_id))
 	if is_maxed:
-		%Details.show_purchase("Niveau maximum", false)
+		%Details.show_purchase("Max level", false)
 		return
 	var cost = DataManager.get_upgrade_cost(_selected_id)
 	var can_buy = DataManager.is_upgrade_open(_selected_id) and DataManager.gems >= cost and not _is_waiting
-	%Details.show_purchase("Améliorer : %s Gems" % NumberFormat.format_exact(cost), can_buy)
+	%Details.show_purchase(tr("Upgrade: %s Gems") % NumberFormat.format_exact(cost), can_buy)
 
 # 🔹 Relie chaque node à celui qui l'ouvre, en angles droits, de la couleur du node.
 func _draw_links():

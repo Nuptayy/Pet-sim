@@ -46,7 +46,7 @@ theme_override_constants/separation = 10
 [node name="HeaderLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Classements"
+text = "Leaderboards"
 horizontal_alignment = 1
 
 [node name="SearchBar" type="HBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
@@ -57,13 +57,13 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(280, 0)
-placeholder_text = "Pseudo d'un joueur"
+placeholder_text = "A player's username"
 max_length = 20
 
 [node name="SearchButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SearchBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Voir le profil"
+text = "View profile"
 
 [node name="Spacer" type="Control" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SearchBar"]
 layout_mode = 2
@@ -72,7 +72,7 @@ size_flags_horizontal = 3
 [node name="MyProfileButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/SearchBar"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Mon profil"
+text = "My profile"
 
 [node name="HSeparator" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -132,7 +132,7 @@ horizontal_alignment = 1
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Fermer"
+text = "Close"
 
 [node name="PlayerProfile" parent="." instance=ExtResource("2_profile")]
 unique_name_in_owner = true

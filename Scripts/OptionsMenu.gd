@@ -4,16 +4,20 @@ extends PanelContainer
 # --- Signaux ---
 signal back_pressed
 signal graphic_settings_changed(quality_index)
+signal language_changed
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Language = preload("res://Scripts/Language.gd")
 const DISPLAY_MODES = [
-	{"text": "Fenêtré", "mode": Window.MODE_WINDOWED},
-	{"text": "Fenêtré sans bordure", "mode": Window.MODE_FULLSCREEN},
-	{"text": "Plein écran", "mode": Window.MODE_EXCLUSIVE_FULLSCREEN}
+	{"text": "Windowed", "mode": Window.MODE_WINDOWED},
+	{"text": "Borderless", "mode": Window.MODE_FULLSCREEN},
+	{"text": "Fullscreen", "mode": Window.MODE_EXCLUSIVE_FULLSCREEN}
 ]
+const NO_FPS_LIMIT = "Unlimited"
 
 # --- Références aux Nœuds ---
+@onready var language_button: OptionButton = %LanguageButton
 @onready var display_mode_button: OptionButton = %DisplayModeButton
 @onready var quality_button: OptionButton = %QualityButton
 @onready var vsync_checkbox: CheckBox = %VsyncCheckbox
@@ -34,7 +38,7 @@ func _ready():
 	display_mode_button.get_parent().visible = not OS.has_feature("mobile")
 	_populate_option_buttons()
 	if not SaveManager.can_change_window():
-		display_mode_button.set_item_text(0, "Fenêtré (imposé par l'éditeur)")
+		display_mode_button.set_item_text(0, "Windowed (forced by the editor)")
 		display_mode_button.disabled = true
 	_connect_signals()
 	visibility_changed.connect(_on_visibility_changed)
@@ -53,6 +57,14 @@ func _on_visibility_changed():
 		_load_and_display_settings()
 	elif not luck_timer.is_stopped():
 		_send_luck()
+
+# 🔹 Change la langue du jeu. Les textes fixes suivent tout seuls ; en pleine partie, main.gd refait ses écrans.
+func _on_language_changed(index: int):
+	if _is_loading_settings: return
+	var language = Language.NAMES.keys()[index]
+	SaveManager.update_setting("display/language", language)
+	Language.apply(language)
+	language_changed.emit()
 
 # 🔹 Change le mode d'affichage sur l'écran où se trouve le jeu, après avoir retenu la taille de la fenêtre actuelle.
 func _on_display_mode_changed(index: int):
@@ -80,7 +92,7 @@ func _on_fps_limit_changed(index: int):
 	if _is_loading_settings: return
 	var selected_text = fps_limit_button.get_item_text(index)
 	var new_limit = 0
-	if selected_text != "Illimité":
+	if selected_text != NO_FPS_LIMIT:
 		new_limit = selected_text.to_int()
 	Engine.max_fps = new_limit
 	SaveManager.update_setting("display/fps_limit", new_limit)
@@ -117,19 +129,22 @@ func _send_luck():
 
 # 🔹 Remplit les listes déroulantes avec les options disponibles.
 func _populate_option_buttons():
+	for language in Language.NAMES:
+		language_button.add_item(Language.NAMES[language])
 	for display_mode in DISPLAY_MODES:
 		display_mode_button.add_item(display_mode.text)
-	quality_button.add_item("Basse")
-	quality_button.add_item("Moyenne")
-	quality_button.add_item("Haute")
+	quality_button.add_item("Low")
+	quality_button.add_item("Medium")
+	quality_button.add_item("High")
 	fps_limit_button.add_item("30")
 	fps_limit_button.add_item("60")
 	fps_limit_button.add_item("120")
 	fps_limit_button.add_item("240")
-	fps_limit_button.add_item("Illimité")
+	fps_limit_button.add_item(NO_FPS_LIMIT)
 
 # 🔹 Connecte les signaux de tous les contrôles de l'interface utilisateur.
 func _connect_signals():
+	language_button.item_selected.connect(_on_language_changed)
 	display_mode_button.item_selected.connect(_on_display_mode_changed)
 	quality_button.item_selected.connect(_on_quality_changed)
 	vsync_checkbox.toggled.connect(_on_vsync_toggled)
@@ -143,9 +158,10 @@ func _connect_signals():
 # 🔹 Affiche l'état réel de la fenêtre et du moteur (mode d'affichage, VSync, FPS) et les autres paramètres enregistrés.
 func _load_and_display_settings():
 	_is_loading_settings = true
+	language_button.select(Language.NAMES.keys().find(TranslationServer.get_locale()))
 	display_mode_button.select(_get_display_mode_index(get_window().mode))
 	vsync_checkbox.button_pressed = DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
-	var fps_text = "Illimité" if Engine.max_fps == 0 else str(Engine.max_fps)
+	var fps_text = NO_FPS_LIMIT if Engine.max_fps == 0 else str(Engine.max_fps)
 	for i in range(fps_limit_button.item_count):
 		if fps_limit_button.get_item_text(i) == fps_text:
 			fps_limit_button.select(i)

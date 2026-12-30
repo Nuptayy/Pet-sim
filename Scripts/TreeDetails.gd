@@ -7,7 +7,7 @@ signal purchase_requested
 
 # --- Constantes ---
 const TreeTexts = preload("res://Scripts/TreeTexts.gd")
-const HIDDEN_DESCRIPTION = "Achète les nodes d'avant pour savoir ce que c'est."
+const HIDDEN_DESCRIPTION = "Buy the nodes before this one to find out what it is."
 
 
 # --- Fonctions du Cycle de Vie Godot ---

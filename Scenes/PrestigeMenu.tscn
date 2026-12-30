@@ -88,11 +88,11 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(1, 0.5, 0.45, 1)
 theme_override_font_sizes/font_size = 20
-text = "Tu perds"
+text = "You lose"
 
 [node name="LostCoinsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/LostBox"]
 layout_mode = 2
-text = "Tes Coins"
+text = "Your Coins"
 
 [node name="LostPetsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/LostBox"]
 unique_name_in_owner = true
@@ -113,19 +113,22 @@ size_flags_horizontal = 3
 layout_mode = 2
 theme_override_colors/font_color = Color(0.45, 0.9, 0.5, 1)
 theme_override_font_sizes/font_size = 20
-text = "Tu gardes"
+text = "You keep"
+
+[node name="KeptPetsLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/KeptBox"]
+unique_name_in_owner = true
+layout_mode = 2
 
 [node name="KeptLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/KeptBox"]
 layout_mode = 2
-text = "Tes pets secrets
-Tes Gems et ton Gem Tree
-Ta poussière et tes relics
-Ton index et tes succès"
+text = "Your Gems and your Gem Tree
+Your dust and your relics
+Your index and your achievements"
 
 [node name="KeptTreeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/KeptBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Ton Prestige Tree"
+text = "Your Prestige Tree"
 
 [node name="HSeparator2" type="HSeparator" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -152,4 +155,4 @@ text = "Prestige Tree"
 [node name="CloseButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Buttons"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Fermer"
+text = "Close"

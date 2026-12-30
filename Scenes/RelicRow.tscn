@@ -93,9 +93,18 @@ modulate = Color(1, 1, 1, 0.8)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
 
-[node name="UpgradeButton" type="Button" parent="HBoxContainer"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(110, 0)
+[node name="Buttons" type="VBoxContainer" parent="HBoxContainer"]
+custom_minimum_size = Vector2(130, 0)
 layout_mode = 2
 size_flags_vertical = 4
-text = "Améliorer"
+
+[node name="UpgradeButton" type="Button" parent="HBoxContainer/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Upgrade"
+
+[node name="MaxButton" type="Button" parent="HBoxContainer/Buttons"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "Buys every level your dust can pay for, all at once."
+text = "Max"

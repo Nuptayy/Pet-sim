@@ -39,9 +39,9 @@ func _ready():
 # 🔹 Passe de la connexion à l'inscription, ou l'inverse.
 func _set_mode(is_signing_up: bool):
 	_is_signing_up = is_signing_up
-	%TitleLabel.text = "Créer un compte" if is_signing_up else "Connexion"
-	submit_button.text = "Créer mon compte" if is_signing_up else "Se connecter"
-	mode_button.text = "J'ai déjà un compte" if is_signing_up else "Créer un compte"
+	%TitleLabel.text = "Create an account" if is_signing_up else "Login"
+	submit_button.text = "Create my account" if is_signing_up else "Log in"
+	mode_button.text = "I already have an account" if is_signing_up else "Create an account"
 	%PublicPseudoLabel.visible = is_signing_up
 	email_edit.visible = is_signing_up
 	confirmation_edit.visible = is_signing_up
@@ -69,18 +69,18 @@ func _submit():
 	message_label.text = AccountMessages.get_text(result)
 	if _is_signing_up and result.error == "unreachable":
 		# La réponse a pu se perdre après la création du compte.
-		message_label.text += "\nSi le pseudo est ensuite déjà utilisé, essaie de te connecter."
+		message_label.text += "\n" + tr("If your username then shows as taken, try logging in.")
 
 # 🔹 Retourne ce qui manque dans le formulaire, ou un texte vide. Le reste est vérifié par le serveur.
 func _find_mistake() -> String:
 	if pseudo_edit.text.strip_edges().is_empty():
-		return "Écris ton pseudo."
+		return "Enter your username."
 	if _is_signing_up and email_edit.text.strip_edges().is_empty():
-		return "Écris ton adresse e-mail."
+		return "Enter your email address."
 	if password_edit.text.is_empty():
-		return "Écris ton mot de passe."
+		return "Enter your password."
 	if _is_signing_up and password_edit.text != confirmation_edit.text:
-		return "Les deux mots de passe sont différents."
+		return "The two passwords don't match."
 	return ""
 
 # 🔹 Bloque le formulaire pendant l'attente de la réponse.
@@ -89,4 +89,4 @@ func _set_waiting(is_waiting: bool):
 	submit_button.disabled = is_waiting
 	mode_button.disabled = is_waiting
 	if is_waiting:
-		message_label.text = "Un instant..."
+		message_label.text = "One moment..."

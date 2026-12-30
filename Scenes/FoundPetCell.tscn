@@ -1,0 +1,20 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://Scripts/FoundPetCell.gd" id="1_cell"]
+[ext_resource type="PackedScene" uid="uid://cldf47bb6sds7" path="res://Scenes/PetSlot.tscn" id="2_slot"]
+
+[node name="FoundPetCell" type="VBoxContainer"]
+custom_minimum_size = Vector2(180, 0)
+script = ExtResource("1_cell")
+
+[node name="PetSlot" parent="." instance=ExtResource("2_slot")]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+
+[node name="NameLabel" type="Label" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+autowrap_mode = 3

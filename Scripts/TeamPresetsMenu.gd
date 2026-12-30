@@ -48,9 +48,8 @@ func _on_save_requested(preset: int):
 		_run(Backend.save_team_preset.bind(preset))
 		return
 	var dialog = ConfirmationDialog.new()
-	dialog.title = "Enregistrer"
-	dialog.dialog_text = "Remplacer l'équipe %d par ton équipe actuelle ?" % preset
-	dialog.cancel_button_text = "Annuler"
+	dialog.title = "Save"
+	dialog.dialog_text = tr("Replace team %d with your current team?") % preset
 	add_child(dialog)
 	dialog.confirmed.connect(func(): _run(Backend.save_team_preset.bind(preset)))
 	dialog.confirmed.connect(dialog.queue_free)

@@ -58,7 +58,7 @@ func _input(event: InputEvent):
 # 🔹 Ouvre l'index d'un autre joueur, rangé comme DataManager.get_own_index(), en lecture seule.
 func show_player_index(pseudo: String, index: Dictionary):
 	_visited_index = index
-	%TitleLabel.text = "Index de %s" % pseudo
+	%TitleLabel.text = tr("%s's Index") % pseudo
 	show()
 
 # 🔹 Indique si l'index montré est celui du joueur, et pas celui d'un autre.
@@ -105,7 +105,7 @@ func _on_tab_shown():
 	_opened_types[type_name] = true
 	var all_eggs = DataManager.get_finished_eggs(DataManager.get_all_types(), _get_index())
 	var eggs_in_type = DataManager.get_finished_eggs([type_name], _get_index())
-	%FinishedEggsLabel.text = "Œufs finis : %d / %d   (%s : %d / %d)" % [
+	%FinishedEggsLabel.text = tr("Finished eggs: %d / %d   (%s: %d / %d)") % [
 		all_eggs.done, all_eggs.total, type_name, eggs_in_type.done, eggs_in_type.total
 	]
 

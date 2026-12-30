@@ -30,7 +30,7 @@ theme_override_constants/separation = 10
 
 [node name="TitleLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "Compte"
+text = "Account"
 horizontal_alignment = 1
 
 [node name="PseudoLabel" type="Label" parent="MarginContainer/VBoxContainer"]
@@ -42,61 +42,61 @@ horizontal_alignment = 1
 [node name="LogoutButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Se déconnecter"
+text = "Log out"
 
 [node name="HSeparator" type="HSeparator" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 
 [node name="ChangePasswordLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "Changer le mot de passe"
+text = "Change password"
 horizontal_alignment = 1
 
 [node name="OldPasswordEdit" type="LineEdit" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Mot de passe actuel"
+placeholder_text = "Current password"
 max_length = 128
 secret = true
 
 [node name="NewPasswordEdit" type="LineEdit" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Nouveau mot de passe"
+placeholder_text = "New password"
 max_length = 128
 secret = true
 
 [node name="ConfirmationEdit" type="LineEdit" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Nouveau mot de passe, une deuxième fois"
+placeholder_text = "New password again"
 max_length = 128
 secret = true
 
 [node name="ChangePasswordButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Changer le mot de passe"
+text = "Change password"
 
 [node name="HSeparator2" type="HSeparator" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 
 [node name="DeleteLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "Supprimer le compte et toute la partie"
+text = "Delete the account and all your progress"
 horizontal_alignment = 1
 
 [node name="DeletePasswordEdit" type="LineEdit" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-placeholder_text = "Mot de passe"
+placeholder_text = "Password"
 max_length = 128
 secret = true
 
 [node name="DeleteButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Supprimer mon compte"
+text = "Delete my account"
 
 [node name="HSeparator3" type="HSeparator" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -112,12 +112,12 @@ autowrap_mode = 3
 [node name="BackButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Retour"
+text = "Back"
 
 [node name="DeleteDialog" type="ConfirmationDialog" parent="."]
 unique_name_in_owner = true
-title = "Supprimer mon compte"
-ok_button_text = "Supprimer"
-dialog_text = "Ton compte, tes pets et ta progression seront supprimés du serveur.
-Cette action est définitive."
-cancel_button_text = "Annuler"
+title = "Delete my account"
+ok_button_text = "Delete"
+dialog_text = "Your account, your pets and your progress will be deleted from the server.
+This can't be undone."
+cancel_button_text = "Cancel"

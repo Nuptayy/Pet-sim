@@ -11,20 +11,20 @@ script = ExtResource("1_0sqty")
 [node name="RewardLabel" type="Label" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Récompense: 250 Gems"
+text = "Reward: 250 Gems"
 
 [node name="SecretHintLabel" type="Label" parent="."]
 unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.7)
 layout_mode = 2
 theme_override_font_sizes/font_size = 13
-text = "Pets secrets non requis"
+text = "Secret pets not required"
 horizontal_alignment = 1
 
 [node name="ClaimButton" type="Button" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Réclamer"
+text = "Claim"
 
 [node name="ClaimBadge" type="TextureRect" parent="ClaimButton"]
 unique_name_in_owner = true

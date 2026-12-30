@@ -18,6 +18,10 @@ const LOST_SESSION_ERRORS = ["invalid_refresh_token", "account_blocked"]
 
 # --- État Interne ---
 var _http: Node
+# Deuxième connexion, pour la ligne ouverte : la question qui y attend ne doit pas retarder les autres requêtes.
+var _line: Node
+# Troisième connexion, pour les signes de vie : la question en attente, elle, ne bouge pas.
+var _pulse_line: Node
 var _address: String = ""
 var _session_token: String = ""
 var _login_id: String = ""
@@ -30,10 +34,14 @@ var _retry_at_ms: int = 0
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Crée la connexion HTTP.
+# 🔹 Crée les connexions HTTP.
 func _ready():
 	_http = HttpConnection.new()
 	add_child(_http)
+	_line = HttpConnection.new()
+	add_child(_line)
+	_pulse_line = HttpConnection.new()
+	add_child(_pulse_line)
 
 
 # --- État de la Connexion ---
@@ -45,10 +53,10 @@ func get_trouble() -> String:
 	if _failures >= FAILURES_BEFORE_WARNING:
 		var seconds_left = ceili((_retry_at_ms - Time.get_ticks_msec()) / 1000.0)
 		if seconds_left > 0:
-			return "Serveur injoignable.\nNouvel essai dans %d s." % seconds_left
-		return "Serveur injoignable.\nNouvel essai en cours..."
+			return tr("Can't reach the server.\nTrying again in %d s.") % seconds_left
+		return tr("Can't reach the server.\nTrying again...")
 	if Time.get_ticks_msec() - _asked_at_ms > SLOW_ANSWER_MS:
-		return "Le serveur met du temps à répondre..."
+		return tr("The server is taking a while to respond...")
 	return ""
 
 # 🔹 Relance tout de suite une requête qui attend son prochain essai.
@@ -106,6 +114,23 @@ func download_model(sha256: String) -> PackedByteArray:
 # 🔹 Envoie une requête du joueur connecté, en insistant jusqu'à une vraie réponse, et retourne son contenu.
 func play(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 	return await _with_session(func(): return _get_content(await _insist(method, path, body, _session_token)))
+
+
+# --- Ligne Ouverte ---
+
+# 🔹 Pose la question que le serveur garde en attente jusqu'à ce qu'il ait du nouveau (server/app/live.py), et retourne sa réponse.
+# version : ce que le joueur voit déjà. Un seul essai, et jamais de renouvellement de session : deux à la fois passeraient pour un vol.
+func listen(version: int) -> Dictionary:
+	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live", {"version": version}, _session_token, true, _line))
+
+# 🔹 Montre au serveur que ce jeu marche toujours, en plus de la question en attente. Un seul essai : le suivant arrive un instant après.
+func send_pulse() -> Dictionary:
+	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live/pulse", {}, _session_token, true, _pulse_line))
+
+# 🔹 Abandonne la question en attente.
+func stop_listening():
+	_line.close()
+	_pulse_line.close()
 
 
 # --- Compte ---
@@ -197,13 +222,13 @@ func _with_session(request: Callable) -> Dictionary:
 	return {"ok": false, "error": "server_error"}
 
 # 🔹 Envoie une requête JSON et retourne {status, content, is_final} ; is_final est faux s'il faut réessayer plus tard.
-func _ask(method: int, path: String, body: Dictionary, token: String, is_repeatable: bool) -> Dictionary:
+func _ask(method: int, path: String, body: Dictionary, token: String, is_repeatable: bool, connection: Node = _http) -> Dictionary:
 	var headers = PackedStringArray(JSON_HEADERS)
 	headers.append("X-Client-Version: " + GameConfig.get_client_version())
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var text = "" if body.is_empty() else JSON.stringify(body)
-	var answer = await _http.send(method, path, headers, text, is_repeatable)
+	var answer = await connection.send(method, path, headers, text, is_repeatable)
 	var content = _parse(answer.body)
 	# Toute réponse de l'API est un objet JSON. Le reste vient de Caddy (502 pendant un redémarrage),
 	# d'une panne (500) ou d'un portail Wi-Fi : le serveur du jeu n'a pas répondu.
@@ -360,6 +385,8 @@ func _use_address(address: String):
 		_session_token = ""
 	_address = address
 	_http.set_address(address)
+	_line.set_address(address)
+	_pulse_line.set_address(address)
 
 # 🔹 Demande la configuration au serveur en cours, et retourne un dictionnaire vide s'il ne la donne pas.
 func _read_config() -> Dictionary:

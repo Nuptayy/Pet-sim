@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3 uid="uid://b0kujnmv7o114"]
+[gd_scene load_steps=19 format=3 uid="uid://b0kujnmv7o114"]
 
 [ext_resource type="Script" uid="uid://div21lpici42h" path="res://Scripts/main.gd" id="1_kln2b"]
 [ext_resource type="Script" uid="uid://bn1j1qcdph05b" path="res://Scripts/HatchingLogic.gd" id="2_pbw6q"]
@@ -13,6 +13,10 @@
 [ext_resource type="PackedScene" path="res://Scenes/WorkshopMenu.tscn" id="9_work"]
 [ext_resource type="PackedScene" path="res://Scenes/PrestigeMenu.tscn" id="10_prestige"]
 [ext_resource type="PackedScene" path="res://Scenes/PrestigeTreeMenu.tscn" id="11_tree"]
+[ext_resource type="PackedScene" path="res://Scenes/TradeMenu.tscn" id="12_trades"]
+[ext_resource type="PackedScene" path="res://Scenes/TradeScreen.tscn" id="13_trade"]
+[ext_resource type="PackedScene" path="res://Scenes/TradeInvite.tscn" id="14_invite"]
+[ext_resource type="PackedScene" path="res://Scenes/HatchingInfo.tscn" id="15_info"]
 
 [sub_resource type="PhysicalSkyMaterial" id="PhysicalSkyMaterial_jw32o"]
 
@@ -36,6 +40,14 @@ unique_name_in_owner = true
 
 [node name="InventoryScreen" parent="UILayer" instance=ExtResource("3_pbw6q")]
 unique_name_in_owner = true
+
+[node name="HatchingInfo" parent="UILayer" instance=ExtResource("15_info")]
+unique_name_in_owner = true
+visible = false
+
+[node name="TradeMenu" parent="UILayer" instance=ExtResource("12_trades")]
+unique_name_in_owner = true
+visible = false
 
 [node name="LeaderboardMenu" parent="UILayer" instance=ExtResource("8_lead")]
 unique_name_in_owner = true
@@ -70,6 +82,14 @@ unique_name_in_owner = true
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_vy5pj")
+
+[node name="TradeLayer" type="CanvasLayer" parent="."]
+
+[node name="TradeInvite" parent="TradeLayer" instance=ExtResource("14_invite")]
+
+[node name="TradeScreen" parent="TradeLayer" instance=ExtResource("13_trade")]
+unique_name_in_owner = true
+visible = false
 
 [node name="PauseMenu" parent="." instance=ExtResource("6_v1gob")]
 unique_name_in_owner = true

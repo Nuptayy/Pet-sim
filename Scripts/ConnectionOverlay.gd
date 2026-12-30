@@ -2,8 +2,8 @@
 extends CanvasLayer
 
 # --- Constantes ---
-const RETRY_TEXT = "Réessayer maintenant"
-const UPDATE_TEXT = "Mettre à jour maintenant"
+const RETRY_TEXT = "Try again now"
+const UPDATE_TEXT = "Update now"
 
 
 # --- Fonctions du Cycle de Vie Godot ---

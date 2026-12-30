@@ -9,6 +9,9 @@ const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const OtherPets = preload("res://Scripts/OtherPets.gd")
 const PET_CELL_SCENE = preload("res://Scenes/IndexSlot.tscn")
+# L'équipe tient dans l'écran sur trois lignes au plus : au-delà de 15 pets, les lignes s'allongent.
+const PETS_PER_ROW = 5
+const MAX_TEAM_ROWS = 3
 
 # --- État ---
 var _pseudo: String
@@ -21,6 +24,7 @@ var _index: Dictionary = {}
 func _ready():
 	%CloseProfileButton.pressed.connect(hide)
 	%IndexButton.pressed.connect(func(): index_requested.emit(_pseudo, _index))
+	%TradeButton.pressed.connect(func(): Backend.invite_to_trade(_pseudo))
 
 
 # --- Méthodes Publiques ---
@@ -37,6 +41,7 @@ func open(profile: Dictionary):
 	%ProfileTitleLabel.text = GameConfig.get_title_text(profile.title)
 	%ProfileTitleLabel.visible = not %ProfileTitleLabel.text.is_empty()
 	%PrivateLabel.visible = profile.private
+	%TradeButton.visible = profile.online and not profile.get("is_me", true) and DataManager.live_version > 0
 	_show_stats(profile)
 	_show_team(profile)
 	show()
@@ -53,9 +58,9 @@ func _show_stats(profile: Dictionary):
 	%ProfileGemsLabel.text = NumberFormat.format_exact(profile.gems)
 	%ProfileEggsLabel.text = NumberFormat.format_exact(profile.eggs_hatched)
 	%ProfileTimeLabel.text = NumberFormat.format_hours(profile.time_played)
-	%ProfileRarestLabel.text = "Aucun" if profile.rarest_pet == null else _get_pet_text(profile.rarest_pet)
+	%ProfileRarestLabel.text = "None" if profile.rarest_pet == null else _get_pet_text(profile.rarest_pet)
 	var finished_eggs = DataManager.get_finished_eggs(DataManager.get_all_types(), _index)
-	%ProfileIndexLabel.text = "%.2f%%, œufs finis : %d / %d" % [
+	%ProfileIndexLabel.text = tr("%.2f%%, finished eggs: %d / %d") % [
 		DataManager.get_index_completion(_index), finished_eggs.done, finished_eggs.total
 	]
 
@@ -66,9 +71,13 @@ func _get_pet_text(pet: Array) -> String:
 
 # 🔹 Affiche les pets équipés.
 func _show_team(profile: Dictionary):
-	%TeamTitleLabel.text = "Équipe (%d / %d)" % [profile.team.size(), int(profile.team_size)]
+	%TeamTitleLabel.text = tr("Team (%d / %d)") % [profile.team.size(), int(profile.team_size)]
 	PetVisuals.clear_children(%TeamPets)
+	var cell_width = 0.0
 	for pet in profile.team:
 		var cell = PET_CELL_SCENE.instantiate()
 		%TeamPets.add_child(cell)
-		cell.setup_other_player_pet(pet[0], pet[1])
+		cell.setup_other_player_pet(pet)
+		cell_width = maxf(cell_width, cell.get_combined_minimum_size().x)
+	var pets_per_row = maxi(PETS_PER_ROW, ceili(profile.team.size() / float(MAX_TEAM_ROWS)))
+	%TeamPets.custom_minimum_size.x = pets_per_row * (cell_width + %TeamPets.get_theme_constant("h_separation"))

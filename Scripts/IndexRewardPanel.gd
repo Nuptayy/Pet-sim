@@ -33,20 +33,20 @@ func refresh():
 	var status = DataManager.get_index_status(_egg_definition.name, _type_name)
 	%ClaimBadge.visible = status == "ready_to_claim" and _egg_definition.rewards.has(_type_name)
 	if not _egg_definition.rewards.has(_type_name):
-		%RewardLabel.text = "Pas encore de récompense"
-		%ClaimButton.text = "Fini" if DataManager.is_egg_finished(_egg_definition, _type_name) else "À compléter"
+		%RewardLabel.text = "No reward yet"
+		%ClaimButton.text = "Finished" if DataManager.is_egg_finished(_egg_definition, _type_name) else "Incomplete"
 		%ClaimButton.disabled = true
 		return
-	%RewardLabel.text = "Récompense: %s" % _format_reward(_egg_definition.rewards[_type_name])
+	%RewardLabel.text = tr("Reward: %s") % _format_reward(_egg_definition.rewards[_type_name])
 	match status:
 		"ready_to_claim":
-			%ClaimButton.text = "Réclamer"
+			%ClaimButton.text = "Claim"
 			%ClaimButton.disabled = false
 		"claimed":
-			%ClaimButton.text = "Réclamé"
+			%ClaimButton.text = "Claimed"
 			%ClaimButton.disabled = true
 		_:
-			%ClaimButton.text = "À compléter"
+			%ClaimButton.text = "Incomplete"
 			%ClaimButton.disabled = true
 
 
@@ -60,7 +60,7 @@ func _format_reward(reward: Dictionary) -> String:
 		"coins":
 			return "%s Coins" % NumberFormat.format_exact(reward.value)
 		"permanent_luck":
-			return "%s Luck permanente" % NumberFormat.format_bonus(reward.value)
+			return tr("%s Permanent Luck") % NumberFormat.format_bonus(reward.value)
 		"type_luck":
 			return "%s Type Luck" % NumberFormat.format_bonus(reward.value)
 		"secret_luck":

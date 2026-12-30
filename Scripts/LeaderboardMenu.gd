@@ -10,16 +10,17 @@ const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const OtherPets = preload("res://Scripts/OtherPets.gd")
 const ROW_SCENE = preload("res://Scenes/PlayerRow.tscn")
 const ONLINE_LIST = "online"
-const ONLINE_DESCRIPTION = "Les joueurs qui ont le jeu ouvert en ce moment"
+const ONLINE_DESCRIPTION = "Players who have the game open right now"
 # Le serveur recalcule ses classements au plus toutes les 30 secondes. La liste des connectés suit les arrivées et les départs.
 const REFRESH_INTERVAL = 30.0
 const ONLINE_REFRESH_INTERVAL = 5.0
 # Plus court qu'une seconde : le compte à rebours n'en saute aucune.
 const COUNTDOWN_INTERVAL = 0.25
 const PROFILE_ERRORS = {
-	"unknown_player": "Aucun joueur ne porte ce pseudo.",
-	"private_profile": "Ce joueur est en mode privé."
+	"unknown_player": "No player has this username.",
+	"private_profile": "This player is in private mode."
 }
+const PROFILE_ERROR = "Couldn't open this profile, try again later."
 
 # --- État ---
 var _shown_list: String = ""
@@ -43,7 +44,7 @@ func _ready():
 	for leaderboard_id in GameConfig.leaderboards:
 		_add_list_button(group, leaderboard_id, GameConfig.leaderboards[leaderboard_id].name)
 	%ListButtons.add_child(HSeparator.new())
-	_add_list_button(group, ONLINE_LIST, "Joueurs connectés")
+	_add_list_button(group, ONLINE_LIST, "Online players")
 	visibility_changed.connect(_on_visibility_changed)
 	_refresh_timer = Timer.new()
 	_refresh_timer.timeout.connect(_refresh)
@@ -76,7 +77,7 @@ func _on_list_chosen(is_pressed: bool, list_id: String):
 	_refresh_timer.start(ONLINE_REFRESH_INTERVAL if list_id == ONLINE_LIST else REFRESH_INTERVAL)
 	_clear_list()
 	%DescriptionLabel.text = ONLINE_DESCRIPTION if list_id == ONLINE_LIST else GameConfig.leaderboards[list_id].description
-	%StatusLabel.text = "Un instant..."
+	%StatusLabel.text = "One moment..."
 	_refresh()
 
 
@@ -101,7 +102,7 @@ func _refresh():
 	if list_id != _shown_list:
 		return
 	if not answer.ok:
-		%StatusLabel.text = "Impossible de charger cette liste, réessaie plus tard."
+		%StatusLabel.text = "Couldn't load this list, try again later."
 		_shown_answer = {}
 		return
 	if answer == _shown_answer:
@@ -135,14 +136,14 @@ func _show_leaderboard(leaderboard_id: String, answer: Dictionary):
 		_resets_at_ms = Time.get_ticks_msec() + int(answer.resets_in * 1000.0)
 		_update_countdown()
 	if answer.me == null:
-		%StatusLabel.text = "Tu n'es pas encore dans ce classement."
+		%StatusLabel.text = "You're not on this leaderboard yet."
 		return
 	var rank = int(answer.me.rank)
 	if rank <= answer.entries.size():
-		%StatusLabel.text = "Ta place : %d%s sur %s" % [rank, "er" if rank == 1 else "e", NumberFormat.format_exact(answer.players)]
+		%StatusLabel.text = tr("Your rank: #%d of %s") % [rank, NumberFormat.format_exact(answer.players)]
 		return
 	_add_score_row(%MyRow, leaderboard_id, answer.me, true, false)
-	%StatusLabel.text = "Joueurs classés : %s" % NumberFormat.format_exact(answer.players)
+	%StatusLabel.text = tr("Ranked players: %s") % NumberFormat.format_exact(answer.players)
 
 # 🔹 Ajoute la ligne d'un joueur classé. is_listed : il est parmi les premiers, sa place exacte se montre.
 func _add_score_row(parent: Node, leaderboard_id: String, entry: Dictionary, is_me: bool, is_listed: bool):
@@ -157,7 +158,7 @@ func _update_countdown():
 	if _resets_at_ms == 0:
 		return
 	var seconds_left = maxi(0, ceili((_resets_at_ms - Time.get_ticks_msec()) / 1000.0))
-	%CountdownLabel.text = "Remise à zéro dans %s" % NumberFormat.format_countdown(seconds_left)
+	%CountdownLabel.text = tr("Resets in %s") % NumberFormat.format_countdown(seconds_left)
 	if seconds_left == 0:
 		_resets_at_ms = 0
 		_refresh()
@@ -166,9 +167,9 @@ func _update_countdown():
 func _show_online_players(answer: Dictionary):
 	for player in answer.players:
 		_add_row(%RowList, player, false)
-	%StatusLabel.text = "Joueurs connectés : %d" % int(answer.total)
+	%StatusLabel.text = tr("Online players: %d") % int(answer.total)
 	if answer.private > 0:
-		%StatusLabel.text += "   (dont %d en mode privé)" % int(answer.private)
+		%StatusLabel.text += "   " + tr("(%d in private mode)") % int(answer.private)
 
 # 🔹 Ajoute la ligne d'un joueur : un clic ouvre son profil.
 func _add_row(parent: Node, player: Dictionary, is_me: bool) -> Button:
@@ -218,4 +219,4 @@ func _open_profile(pseudo: String):
 	if answer.ok:
 		%PlayerProfile.open(answer.profile)
 	else:
-		DataManager.notify(PROFILE_ERRORS.get(answer.error, "Impossible d'ouvrir ce profil, réessaie plus tard."))
+		DataManager.notify(tr(PROFILE_ERRORS.get(answer.error, PROFILE_ERROR)))

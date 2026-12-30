@@ -28,7 +28,7 @@ grow_horizontal = 2
 grow_vertical = 2
 
 [node name="Panel" type="PanelContainer" parent="CenterContainer"]
-custom_minimum_size = Vector2(1080, 720)
+custom_minimum_size = Vector2(1100, 920)
 layout_mode = 2
 theme_override_styles/panel = SubResource("StyleBoxFlat_panel")
 
@@ -46,7 +46,7 @@ theme_override_constants/separation = 10
 [node name="HeaderLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 24
-text = "Atelier"
+text = "Workshop"
 horizontal_alignment = 1
 
 [node name="DustTable" type="GridContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
@@ -73,14 +73,30 @@ layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="RelicList" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ScrollContainer"]
-unique_name_in_owner = true
+[node name="Relics" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="RelicList" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ScrollContainer/Relics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="EndlessTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ScrollContainer/Relics"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Endless relics: each level costs a little more than the one before"
+horizontal_alignment = 1
+
+[node name="EndlessList" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/ScrollContainer/Relics"]
+unique_name_in_owner = true
+layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="CloseButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Fermer"
+text = "Close"

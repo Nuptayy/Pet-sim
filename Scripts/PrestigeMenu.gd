@@ -8,7 +8,7 @@ signal prestige_tree_requested
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const TreeTexts = preload("res://Scripts/TreeTexts.gd")
-const FIRST_PRESTIGE_HINT = "Dépense tes points dans le Prestige Tree, en haut à droite du Gem Tree."
+const FIRST_PRESTIGE_HINT = "Spend your points in the Prestige Tree, at the top right of the Gem Tree."
 
 # --- État ---
 var _is_waiting: bool = false
@@ -48,9 +48,9 @@ func _do_prestige():
 	if not result.ok:
 		return
 	hide()
-	DataManager.notify("Prestige : + %s !" % TreeTexts.format_points(int(result.points)))
+	DataManager.notify(tr("Prestige: + %s!") % TreeTexts.format_points(int(result.points)))
 	if DataManager.prestiges == 1:
-		DataManager.notify(FIRST_PRESTIGE_HINT)
+		DataManager.notify(tr(FIRST_PRESTIGE_HINT))
 
 
 # --- Méthodes Internes ---
@@ -61,17 +61,20 @@ func _refresh():
 		return
 	var points = DataManager.get_pending_points()
 	%PointsLabel.text = "+ %s" % TreeTexts.format_points(points)
-	%NextPointLabel.text = "Prochain point à %s Coins gagnés depuis le dernier rebirth (tu en es à %s)" % [
+	%NextPointLabel.text = tr("Next point at %s Coins earned since your last rebirth (you're at %s)") % [
 		NumberFormat.format_short(_get_next_point_coins(points)), NumberFormat.format_short(DataManager.cycle_coins)
 	]
 	var kept_pets = int(DataManager.bonuses.kept_pets)
-	%LostPetsLabel.text = "Tes pets normaux, changés en poussière"
+	var keeps_all_pets = DataManager.bonuses.get("keeps_all_pets", false)
+	%KeptPetsLabel.text = "All your pets" if keeps_all_pets else "Your secret pets"
+	%LostPetsLabel.visible = not keeps_all_pets
+	%LostPetsLabel.text = "Your pets, turned into dust"
 	if kept_pets == 1:
-		%LostPetsLabel.text += ", sauf le meilleur"
+		%LostPetsLabel.text = "Your pets, turned into dust, except the best one"
 	elif kept_pets > 1:
-		%LostPetsLabel.text += ", sauf les %d meilleurs" % kept_pets
+		%LostPetsLabel.text = tr("Your pets, turned into dust, except the best %d") % kept_pets
 	%StartCoinsLabel.visible = DataManager.bonuses.start_coins > 0.0
-	%StartCoinsLabel.text = "Tu recommences avec %s Coins." % NumberFormat.format_short(DataManager.bonuses.start_coins)
+	%StartCoinsLabel.text = tr("You start over with %s Coins.") % NumberFormat.format_short(DataManager.bonuses.start_coins)
 	%KeptTreeLabel.visible = DataManager.prestiges > 0
 	%PrestigeTreeButton.visible = DataManager.prestiges > 0
 	%PrestigeButton.disabled = points == 0 or _is_waiting

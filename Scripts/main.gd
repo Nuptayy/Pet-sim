@@ -9,7 +9,7 @@ const AUTO_HATCH_RECAP_SCENE = preload("res://Scenes/AutoHatchRecap.tscn")
 const TOAST_VISIBLE_DURATION = 1.5
 const TOAST_SECONDS_PER_LETTER = 0.045
 const TOAST_BACKGROUND = Color(0.0, 0.0, 0.0, 0.8)
-const RESUMED_MESSAGE = "Mise à jour terminée : tu reprends où tu en étais."
+const RESUMED_MESSAGE = "Update complete: you're back where you left off."
 const RECAP_NAME = "AutoHatchRecap"
 const TOAST_FADE_DURATION = 0.5
 
@@ -23,9 +23,12 @@ const TOAST_FADE_DURATION = 0.5
 @onready var workshop_menu = %WorkshopMenu
 @onready var prestige_menu = %PrestigeMenu
 @onready var prestige_tree_menu = %PrestigeTreeMenu
+@onready var trade_menu = %TradeMenu
+@onready var trade_screen = %TradeScreen
 @onready var pause_menu = %PauseMenu
 @onready var hatching_logic: Node = %HatchingLogic
 @onready var hatching_animation_scene: Node3D = %HatchingAnimation
+@onready var hatching_info: Control = %HatchingInfo
 @onready var coins_label: Label = %HatchingScreen.find_child("CoinsLabel", true)
 @onready var gems_label: Label = %HatchingScreen.find_child("GemsLabel", true)
 @onready var index_notification_badge = %HatchingScreen.find_child("NotificationBadge", true)
@@ -55,26 +58,32 @@ func _ready():
 	prestige_menu.prestige_tree_requested.connect(prestige_tree_menu.show)
 	hatching_screen.get_node("%IndexButton").pressed.connect(_open_menu.bind(index_screen))
 	hatching_screen.get_node("%AchievementsButton").pressed.connect(_open_menu.bind(achievements_menu))
+	hatching_screen.get_node("%TradeButton").pressed.connect(_open_menu.bind(trade_menu))
 	hatching_screen.get_node("%LeaderboardButton").pressed.connect(_open_menu.bind(leaderboard_menu))
 	hatching_screen.get_node("%LeaderboardButton").visible = not GameConfig.leaderboards.is_empty()
 	hatching_screen.get_node("%WorkshopButton").pressed.connect(_open_menu.bind(workshop_menu))
 	hatching_screen.get_node("%WorkshopButton").visible = not GameConfig.relics.is_empty()
 	leaderboard_menu.index_requested.connect(index_screen.show_player_index)
 	hatching_logic.animation_started.connect(func(): set_game_state("animating"))
+	hatching_logic.opening_shown.connect(hatching_info.show_opening)
 	hatching_logic.animation_finished.connect(func(): set_game_state("hatching"))
 	hatching_logic.auto_hatch_ended.connect(_show_auto_hatch_recap)
 	pause_menu.get_node("OptionsMenu").graphic_settings_changed.connect(apply_quality_setting)
+	pause_menu.get_node("OptionsMenu").language_changed.connect(_on_language_changed)
 	DataManager.gems_updated.connect(_update_hud_gems)
 	DataManager.upgrades_changed.connect(_on_upgrades_changed)
 	DataManager.prestige_changed.connect(_on_upgrades_changed)
 	DataManager.index_status_changed.connect(_update_index_button_notification)
 	DataManager.achievements_changed.connect(_update_achievements_button)
 	DataManager.message_emitted.connect(_show_toast)
+	DataManager.trade_changed.connect(_update_trade_button)
+	trade_screen.visibility_changed.connect(_on_trade_screen_toggled)
 	_create_toast()
 	_update_hud_coins()
 	_update_hud_gems(DataManager.gems)
 	_update_index_button_notification()
 	_update_achievements_button()
+	_update_trade_button()
 	apply_quality_setting(SaveManager.load_setting("display/quality_index", 2))
 	_on_upgrades_changed()
 	set_game_state("hatching")
@@ -85,6 +94,8 @@ func _ready():
 	if not Activity.get_current().is_empty():
 		_resume(Activity.get_current())
 		Activity.forget()
+	# Un trade commencé pendant que le joueur était au menu principal.
+	DataManager.trade_changed.emit()
 
 # 🔹 Met à jour les éléments de l'UI qui changent à chaque frame, comme le compteur de pièces.
 func _process(_delta: float):
@@ -153,11 +164,12 @@ func _resume(activity: Dictionary):
 	if not activity.get("pause_page", "").is_empty():
 		toggle_pause_menu()
 		pause_menu.open_page(activity.pause_page)
-	DataManager.notify(RESUMED_MESSAGE)
+	if not activity.get("is_new_language", false):
+		DataManager.notify(tr(RESUMED_MESSAGE))
 
 # 🔹 Retourne les menus qui se rouvrent tels quels. L'index d'un autre joueur s'ouvre depuis son profil : le menu des classements suffit.
 func _get_reopenable_menus() -> Array:
-	var menus = [gem_tree_menu, prestige_menu, prestige_tree_menu, workshop_menu, achievements_menu, leaderboard_menu]
+	var menus = [gem_tree_menu, prestige_menu, prestige_tree_menu, workshop_menu, achievements_menu, trade_menu, leaderboard_menu]
 	return menus + [index_screen] if index_screen.is_own_index() else menus
 
 
@@ -165,7 +177,7 @@ func _get_reopenable_menus() -> Array:
 
 # 🔹 Change l'état visuel du jeu en affichant/cachant les écrans appropriés.
 func set_game_state(state_name: String):
-	for screen in [hatching_screen, inventory_screen, hatching_animation_scene]:
+	for screen in [hatching_screen, inventory_screen, hatching_animation_scene, hatching_info]:
 		if not is_instance_valid(screen):
 			continue
 		screen.visible = false
@@ -184,6 +196,7 @@ func set_game_state(state_name: String):
 			set_subviewport_rendering(inventory_screen, true)
 		"animating":
 			hatching_animation_scene.visible = true
+			hatching_info.visible = true
 			set_subviewport_rendering(hatching_screen, false)
 			set_subviewport_rendering(inventory_screen, false)
 
@@ -205,11 +218,17 @@ func toggle_pause_menu():
 	var is_open = not pause_menu.visible
 	pause_menu.set_open(is_open)
 	get_viewport().gui_release_focus()
-	for screen in $UILayer.get_children():
-		screen.set_process_input(not is_open)
+	_update_keyboard()
 
-# 🔹 Gère le retour au menu principal depuis le menu d'Échap.
+# 🔹 Rend le clavier aux écrans du jeu, ou le leur retire tant que le menu d'Échap ou un trade est ouvert par-dessus.
+func _update_keyboard():
+	for screen in $UILayer.get_children():
+		screen.set_process_input(not pause_menu.visible and not trade_screen.visible)
+
+# 🔹 Gère le retour au menu principal depuis le menu d'Échap. L'invitation envoyée est retirée : le joueur n'y verrait pas le trade.
 func on_return_to_main_menu():
+	if not DataManager.sent_trade_invite.is_empty():
+		Backend.leave_trade()
 	# Libérée tout de suite : une animation en cours continuerait sinon une image de plus, hors de la scène.
 	hatching_logic.free()
 	SaveManager.save_options()
@@ -249,8 +268,8 @@ func _show_auto_hatch_recap(recap: Dictionary):
 	recap_screen.name = RECAP_NAME
 	$UILayer.add_child(recap_screen)
 	recap_screen.setup(recap)
-	recap_screen.set_process_input(not pause_menu.visible)
-	if not pause_menu.visible:
+	_update_keyboard()
+	if not pause_menu.visible and not trade_screen.visible:
 		get_viewport().gui_release_focus()
 
 # 🔹 Met à jour les éléments de jeu qui dépendent du Gem Tree, de l'arbre de prestige et des rebirths.
@@ -259,10 +278,26 @@ func _on_upgrades_changed():
 	hatching_screen.setup(hatching_logic)
 	hatching_screen.get_node("%GemTreeBadge").visible = DataManager.has_affordable_node()
 
-# 🔹 Fait le prestige automatique s'il est prêt. Pendant un auto-hatch, HatchingLogic s'en charge entre deux ouvertures.
+# 🔹 Fait le prestige automatique s'il est prêt, sauf pendant un trade : il ferait disparaître les pets proposés. Pendant un
+# auto-hatch, HatchingLogic s'en charge entre deux ouvertures.
 func _on_one_second_tick():
-	if not hatching_logic.auto_hatch_enabled:
+	if not hatching_logic.auto_hatch_enabled and not trade_screen.visible:
 		hatching_logic.prestige_if_ready()
+
+# 🔹 Le joueur vient de changer de langue : refait tous les écrans, et le remet où il était. L'ouverture qui se joue est déjà faite.
+func _on_language_changed():
+	Activity.remember(get_activity().merged({"hatch": {}, "is_new_language": true}, true))
+	hatching_logic.free()
+	get_tree().reload_current_scene()
+
+# 🔹 Un trade commence ou se termine. Il s'ouvre devant tout le reste, et arrête l'auto-hatch : son récap attend derrière.
+func _on_trade_screen_toggled():
+	if trade_screen.visible:
+		hatching_logic.auto_hatch_enabled = false
+		trade_menu.hide()
+		if pause_menu.visible:
+			toggle_pause_menu()
+	_update_keyboard()
 
 
 # --- Fonctions de Mise à Jour de l'UI et des Paramètres ---
@@ -270,12 +305,12 @@ func _on_one_second_tick():
 # 🔹 Met à jour le label affichant le nombre de pièces du joueur.
 func _update_hud_coins():
 	if is_instance_valid(coins_label):
-		coins_label.text = "Coins: %s" % NumberFormat.format_compact(DataManager.coins)
+		coins_label.text = tr("Coins: %s") % NumberFormat.format_compact(DataManager.coins)
 
 # 🔹 Met à jour le label affichant le nombre de gemmes du joueur.
 func _update_hud_gems(new_total: int):
 	if is_instance_valid(gems_label):
-		gems_label.text = "Gems: %s" % NumberFormat.format_compact(new_total)
+		gems_label.text = tr("Gems: %s") % NumberFormat.format_compact(new_total)
 
 # 🔹 Applique les préréglages de qualité graphique au monde 3D.
 func apply_quality_setting(index: int):
@@ -315,6 +350,12 @@ func _update_index_button_notification():
 func _update_achievements_button():
 	hatching_screen.get_node("%AchievementsButton").visible = DataManager.has_achievements
 	hatching_screen.get_node("%AchievementsBadge").visible = not DataManager.ready_tiers.is_empty()
+
+
+# 🔹 Montre le bouton des trades dès que le serveur en parle, avec un « ! » si une invitation attend.
+func _update_trade_button():
+	hatching_screen.get_node("%TradeButton").visible = DataManager.live_version > 0
+	hatching_screen.get_node("%TradeBadge").visible = not DataManager.trade_invites.is_empty()
 
 
 # --- Messages au Joueur ---

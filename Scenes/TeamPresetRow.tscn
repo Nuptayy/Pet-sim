@@ -27,14 +27,14 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
-text = "Équiper"
+text = "Equip"
 
 [node name="SaveButton" type="Button" parent="."]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 4
-tooltip_text = "Enregistre ton équipe actuelle ici"
-text = "Enregistrer"
+tooltip_text = "Save your current team here"
+text = "Save"
 
 [node name="BuyButton" type="Button" parent="."]
 unique_name_in_owner = true

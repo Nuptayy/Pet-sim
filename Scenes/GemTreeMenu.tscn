@@ -100,11 +100,11 @@ layout_mode = 2
 modulate = Color(1, 1, 1, 0.6)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "Double-clique sur un node pour l'acheter."
+text = "Double-click a node to buy it."
 horizontal_alignment = 1
 
 [node name="CloseButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Fermer"
+text = "Close"

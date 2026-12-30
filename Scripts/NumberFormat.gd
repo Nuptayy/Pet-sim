@@ -2,6 +2,9 @@
 extends RefCounted
 
 # --- Constantes ---
+const Language = preload("res://Scripts/Language.gd")
+# Ce qui sépare les milliers dans chaque langue.
+const THOUSANDS_SEPARATORS = {"en": ",", "fr": " "}
 # Du plus grand au plus petit. Les Coins de la fin de partie dépassent 1e30.
 const SUFFIXES = [
 	[1e45, "Qad"], [1e42, "Td"], [1e39, "Dd"], [1e36, "Ud"], [1e33, "Dc"], [1e30, "No"], [1e27, "Oc"], [1e24, "Sp"],
@@ -11,12 +14,9 @@ const SUFFIXES = [
 
 # --- Formatage ---
 
-# 🔹 Formate un grand nombre avec un suffixe (1.2K, 3.4M...) à partir d'un seuil.
-static func format_compact(value: float, threshold: float = 1e6) -> String:
-	if abs(value) < threshold:
-		return str(int(value))
-	var sign_text = "-" if value < 0.0 else ""
-	return sign_text + _with_suffix(abs(value), 2)
+# 🔹 Formate un nombre exact, ou avec un suffixe à partir d'un million (12,345 ; 3.40M).
+static func format_compact(value: float) -> String:
+	return format_exact(value) if value < 1e6 else _with_suffix(value, 2)
 
 # 🔹 Formate un nombre en court, sans zéro inutile (950, 1.25K, 10M), arrondi vers le bas : un objectif pas encore atteint ne le paraît jamais.
 static func format_short(value: float) -> String:
@@ -25,13 +25,14 @@ static func format_short(value: float) -> String:
 			return _trim_zeros(floorf(value / (suffix[0] / 100.0)) / 100.0) + suffix[1]
 	return str(int(value))
 
-# 🔹 Formate un compte exact, par groupes de trois chiffres (1 234 567), ou en court à partir d'un milliard.
+# 🔹 Formate un compte exact, par groupes de trois chiffres (1,234,567 ; en français, 1 234 567), ou en court à partir d'un milliard.
 static func format_exact(value: float) -> String:
 	if value >= 1e9:
 		return format_short(value)
+	var separator = THOUSANDS_SEPARATORS.get(TranslationServer.get_locale(), ",")
 	var text = str(int(value))
 	for i in range(text.length() - 3, 0, -3):
-		text = text.insert(i, " ")
+		text = text.insert(i, separator)
 	return text
 
 # 🔹 Formate un petit gain avec assez de décimales pour le lire (0.0005, 2.4), ou en court à partir de 1000 (1.25K).
@@ -48,29 +49,29 @@ static func format_multiplier(value: float) -> String:
 static func format_hours(seconds: float) -> String:
 	return "%s h" % _trim_zeros(floorf(seconds / 360.0) / 10.0)
 
-# 🔹 Formate une récompense : « 500 Gems », « 1M Gems, +10% Luck permanente ».
+# 🔹 Formate une récompense : « 500 Gems », « 1M Gems, +10% Permanent Luck ».
 static func format_reward(gems: int, permanent_luck: float) -> String:
-	var text = "%s Gems" % (str(gems) if gems < 1000000 else format_short(gems))
+	var text = "%s Gems" % (format_exact(gems) if gems < 1000000 else format_short(gems))
 	if permanent_luck > 0.0:
-		text += ", %s Luck permanente" % format_bonus(permanent_luck)
+		text += ", " + Language.translate("%s Permanent Luck") % format_bonus(permanent_luck)
 	return text
 
 # 🔹 Formate un bonus en pourcentage : 0.05 devient « +5% ».
 static func format_bonus(bonus: float) -> String:
 	return "+%s%%" % _trim_zeros(100.0 * bonus)
 
-# 🔹 Formate une chance en pourcentage, ou en "1 in X" pour les très petites valeurs.
+# 🔹 Formate une chance en pourcentage, ou en « 1 in X » pour les très petites valeurs.
 static func format_chance(chance_percent: float) -> String:
 	if chance_percent >= 1.0:
 		return "%.1f%%" % chance_percent
 	if chance_percent <= 0.0:
-		return "1 in ∞"
-	return "1 in %s" % _with_suffix(100.0 / chance_percent, 1)
+		return Language.translate("1 in %s") % "∞"
+	return Language.translate("1 in %s") % _with_suffix(100.0 / chance_percent, 1)
 
-# 🔹 Formate un compte à rebours : « 4 j 13 h 05 min 12 s », sans les jours quand il en reste moins d'un.
+# 🔹 Formate un compte à rebours : « 4d 13h 05m 12s », sans les jours quand il en reste moins d'un.
 static func format_countdown(seconds: int) -> String:
-	var text = "%d h %02d min %02d s" % [(seconds % 86400) / 3600, (seconds % 3600) / 60, seconds % 60]
-	return text if seconds < 86400 else "%d j %s" % [seconds / 86400, text]
+	var text = Language.translate("%dh %02dm %02ds") % [(seconds % 86400) / 3600, (seconds % 3600) / 60, seconds % 60]
+	return text if seconds < 86400 else Language.translate("%dd %s") % [seconds / 86400, text]
 
 # 🔹 Formate une durée en secondes sous la forme HH:MM:SS.
 static func format_duration(seconds: int) -> String:

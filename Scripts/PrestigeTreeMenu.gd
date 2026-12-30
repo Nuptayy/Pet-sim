@@ -33,8 +33,10 @@ func _ready():
 	%Tree.draw.connect(_draw_links)
 	for comfort_id in GameConfig.rebirth.comforts:
 		_add_comfort(comfort_id)
+	for gift in GameConfig.rebirth.gifts:
+		_add_gift(gift)
 	for ratio in DataManager.AUTO_PRESTIGE_RATIOS:
-		%AutoPrestigeChoice.add_item("Dès %s de points" % NumberFormat.format_bonus(ratio))
+		%AutoPrestigeChoice.add_item(tr("From %s points") % NumberFormat.format_bonus(ratio))
 	%AutoPrestigeChoice.item_selected.connect(_on_auto_prestige_ratio_selected)
 	visibility_changed.connect(_on_visibility_changed)
 	DataManager.prestige_changed.connect(_refresh)
@@ -78,9 +80,8 @@ func _on_auto_prestige_ratio_selected(index: int):
 func _ask_rebirth_confirmation():
 	var dialog = ConfirmationDialog.new()
 	dialog.title = "Rebirth %d" % (DataManager.rebirths + 1)
-	dialog.dialog_text = "Ton arbre de prestige, tes points, tes Coins et tes pets normaux repartent de zéro.\nLe reste ne bouge pas. Faire le rebirth ?"
+	dialog.dialog_text = "Your Prestige Tree, your points, your Coins and your normal pets start over from zero.\nEverything else stays. Do the rebirth?"
 	dialog.ok_button_text = "Rebirth"
-	dialog.cancel_button_text = "Annuler"
 	add_child(dialog)
 	dialog.confirmed.connect(_do_rebirth)
 	dialog.confirmed.connect(dialog.queue_free)
@@ -95,18 +96,18 @@ func _do_rebirth():
 		return
 	_selected_place = DataManager.FIRST_PRESTIGE_NODE
 	_refresh()
-	DataManager.notify("Rebirth %d !\n%s" % [DataManager.rebirths, ", ".join(unlocks)])
+	DataManager.notify(tr("Rebirth %d!\n%s") % [DataManager.rebirths, ", ".join(unlocks)])
 	await get_tree().process_frame
 	_scroll_to_last_open_floor()
 
 # 🔹 Liste ce que le prochain rebirth multiplie pour toujours, puis ce qu'il débloque.
 func _get_rebirth_gains() -> Array:
 	return [
-		"Coins x%s pour toujours" % NumberFormat.format_gain(GameConfig.rebirth.coins),
-		"Secrets x%s pour toujours" % NumberFormat.format_gain(GameConfig.rebirth.secret_luck)
+		tr("Coins x%s forever") % NumberFormat.format_gain(GameConfig.rebirth.coins),
+		tr("Secrets x%s forever") % NumberFormat.format_gain(GameConfig.rebirth.secret_luck)
 	] + _get_rebirth_unlocks()
 
-# 🔹 Liste ce que le prochain rebirth débloque : un œuf, un étage de l'arbre, un confort (les derniers n'ont pas tout).
+# 🔹 Liste ce que le prochain rebirth débloque : un œuf, un étage de l'arbre, un confort ou un cadeau (les derniers n'ont pas tout).
 func _get_rebirth_unlocks() -> Array:
 	var rebirth_number = DataManager.rebirths + 1
 	var unlocks = []
@@ -115,9 +116,12 @@ func _get_rebirth_unlocks() -> Array:
 			unlocks.append(egg_def.name)
 	var next_floor = GameConfig.prestige.start_floors + rebirth_number
 	if next_floor <= GameConfig.prestige.floors.size():
-		unlocks.append("Étage %d de l'arbre" % next_floor)
+		unlocks.append(tr("Floor %d of the tree") % next_floor)
 	if rebirth_number <= GameConfig.rebirth.comforts.size():
-		unlocks.append(TreeTexts.COMFORTS.get(GameConfig.rebirth.comforts[rebirth_number - 1], [TreeTexts.HIDDEN_NAME])[0])
+		unlocks.append(tr(TreeTexts.COMFORTS.get(GameConfig.rebirth.comforts[rebirth_number - 1], [TreeTexts.HIDDEN_NAME])[0]))
+	for gift in GameConfig.rebirth.gifts:
+		if gift.rebirths == rebirth_number:
+			unlocks.append(TreeTexts.get_gift_text(gift))
 	return unlocks
 
 
@@ -131,17 +135,32 @@ func _add_comfort(comfort_id: String):
 	checkbox.toggled.connect(_on_comfort_toggled.bind(comfort_id))
 	%ComfortList.add_child(checkbox)
 
+# 🔹 Ajoute un cadeau des rebirths à la liste : rien à allumer, il se coche tout seul une fois reçu.
+func _add_gift(gift: Dictionary):
+	var checkbox = CheckBox.new()
+	checkbox.name = gift.effect
+	checkbox.tooltip_text = TreeTexts.GIFTS.get(gift.effect, ["", ""])[1]
+	checkbox.disabled = true
+	%ComfortList.add_child(checkbox)
+
 # 🔹 Met à jour les conforts : allumé, éteint, ou le rebirth qui le débloque.
 func _refresh_comforts():
 	for i in range(GameConfig.rebirth.comforts.size()):
 		var comfort_id = GameConfig.rebirth.comforts[i]
 		var checkbox = %ComfortList.get_node(comfort_id)
 		var is_unlocked = DataManager.is_comfort_unlocked(comfort_id)
-		checkbox.text = TreeTexts.COMFORTS.get(comfort_id, [TreeTexts.HIDDEN_NAME])[0]
+		checkbox.text = tr(TreeTexts.COMFORTS.get(comfort_id, [TreeTexts.HIDDEN_NAME])[0])
 		if not is_unlocked:
 			checkbox.text += "  (rebirth %d)" % (i + 1)
 		checkbox.disabled = not is_unlocked or _is_waiting
 		checkbox.set_pressed_no_signal(comfort_id in DataManager.comforts)
+	for gift in GameConfig.rebirth.gifts:
+		var checkbox = %ComfortList.get_node(gift.effect)
+		var is_received = gift.rebirths <= DataManager.rebirths
+		checkbox.text = TreeTexts.get_gift_text(gift)
+		if not is_received:
+			checkbox.text += "  (rebirth %d)" % gift.rebirths
+		checkbox.set_pressed_no_signal(is_received)
 	%AutoPrestigeChoice.visible = "auto_prestige" in DataManager.comforts
 	%AutoPrestigeChoice.select(DataManager.AUTO_PRESTIGE_RATIOS.find(DataManager.get_auto_prestige_ratio()))
 
@@ -224,7 +243,7 @@ func _refresh():
 	if _built_rebirths != DataManager.rebirths:
 		_build()
 	%PointsLabel.text = TreeTexts.format_points(DataManager.prestige_points)
-	%RebirthsLabel.text = "Rebirths : %d / %d" % [DataManager.rebirths, GameConfig.rebirth.costs.size()]
+	%RebirthsLabel.text = tr("Rebirths: %d / %d") % [DataManager.rebirths, GameConfig.rebirth.costs.size()]
 	for place in _nodes:
 		_refresh_node(place)
 	_refresh_details()
@@ -247,8 +266,8 @@ func _refresh_node(place: Vector2i):
 		state = TreeNode.State.HIDDEN
 	var title = TreeTexts.get_effect_name(node_def)
 	if place.y == 0:
-		title = "Mur %d : %s" % [place.x, title]
-	node.show_content(state, TreeTexts.get_icon(node_def.effect), title, "Acheté" if is_bought else TreeTexts.format_points(int(node_def.cost)))
+		title = tr("Gate %d: %s") % [place.x, title]
+	node.show_content(state, TreeTexts.get_icon(node_def.effect), title, "Bought" if is_bought else TreeTexts.format_points(int(node_def.cost)))
 
 # 🔹 Un mur se révèle quand l'étage d'avant est ouvert, et les nodes d'un étage quand son mur est acheté.
 func _is_revealed(place: Vector2i) -> bool:
@@ -262,22 +281,22 @@ func _refresh_details():
 		%Details.show_hidden()
 		return
 	if _selected_place == REBIRTH_PLACE:
-		var description = "Remet à zéro l'arbre de prestige, les points, les Coins et les pets normaux. En échange :"
+		var description = "Resets your Prestige Tree, points, Coins and normal pets. In return:"
 		%Details.show_node(TreeTexts.get_icon("rebirth"), "Rebirth %d" % (DataManager.rebirths + 1), description, "\n".join(_get_rebirth_gains()), _get_requirement_text(_selected_place))
 		_show_price("Rebirth", DataManager.get_rebirth_cost(), DataManager.can_rebirth())
 		return
 	var node_def = GameConfig.get_prestige_node(_selected_place.x, _selected_place.y)
 	var title = TreeTexts.get_effect_name(node_def)
-	var status = "Mur de l'étage %d : il ouvre %d nodes" % [_selected_place.x, GameConfig.prestige.floors[_selected_place.x - 1].size() - 1] if _selected_place.y == 0 else ""
+	var status = tr("Gate of floor %d: it opens %d nodes") % [_selected_place.x, GameConfig.prestige.floors[_selected_place.x - 1].size() - 1] if _selected_place.y == 0 else ""
 	%Details.show_node(TreeTexts.get_icon(node_def.effect), title, TreeTexts.get_effect_description(node_def), status, _get_requirement_text(_selected_place))
 	if DataManager.prestige_nodes.has(_selected_place):
-		%Details.show_purchase("Acheté", false)
+		%Details.show_purchase("Bought", false)
 	else:
-		_show_price("Acheter", int(node_def.cost), DataManager.can_buy_prestige_node(_selected_place))
+		_show_price("Buy", int(node_def.cost), DataManager.can_buy_prestige_node(_selected_place))
 
 # 🔹 Écrit un prix en points sur le bouton de la fiche.
 func _show_price(action: String, cost: int, can_buy: bool):
-	%Details.show_purchase("%s : %s" % [action, TreeTexts.format_points(cost)], can_buy and DataManager.prestige_points >= cost and not _is_waiting)
+	%Details.show_purchase(tr("%s: %s") % [tr(action), TreeTexts.format_points(cost)], can_buy and DataManager.prestige_points >= cost and not _is_waiting)
 
 # 🔹 Explique ce qu'il manque pour ouvrir un node, ou rien s'il est ouvert ou déjà acheté.
 func _get_requirement_text(place: Vector2i) -> String:
@@ -285,9 +304,9 @@ func _get_requirement_text(place: Vector2i) -> String:
 	if DataManager.prestige_nodes.has(place) or (DataManager.can_rebirth() if is_rebirth else DataManager.can_buy_prestige_node(place)):
 		return ""
 	if place.y > 0:
-		return "Achète d'abord le premier node, tout en bas"
+		return tr("Buy the first node first, at the very bottom")
 	var low_floor = DataManager.get_reachable_floors() if is_rebirth else place.x - 1
-	return "Il faut %d nodes à l'étage %d (tu en as %d)" % [GameConfig.prestige.nodes_per_gate, low_floor, DataManager.count_floor_nodes(low_floor)]
+	return tr("You need %d nodes on floor %d (you have %d)") % [GameConfig.prestige.nodes_per_gate, low_floor, DataManager.count_floor_nodes(low_floor)]
 
 # 🔹 Relie les nodes en angles droits, de la couleur de celui du haut. Vers un mur encore fermé, seuls les liens des nodes achetés
 # sont dorés : on voit ce qu'il manque.

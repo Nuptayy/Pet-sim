@@ -8,6 +8,7 @@ signal close_requested
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
 const Dust = preload("res://Scripts/Dust.gd")
+const SecretCopy = preload("res://Scripts/SecretCopy.gd")
 const PET_SLOT_SCENE = preload("res://Scenes/PetSlot.tscn")
 const TEAM_SLOT_SCENE = preload("res://Scenes/TeamSlot.tscn")
 const TEAM_SLOT_SIZE = Vector2(138, 138)
@@ -17,8 +18,9 @@ const NO_PET_ID = -1
 const MAX_SLIDER_TICKS = 21
 const EQUIP_BEST_STATS = ["CoinBoost", "LuckBoost", "GemBoost"]
 const DEFAULT_EQUIP_BEST_STAT = "CoinBoost"
-const LOCKED_MESSAGE = "Ce pet est verrouillé."
-const SECRET_MESSAGE = "Un pet secret ne se supprime pas."
+const LOCKED_MESSAGE = "This pet is locked."
+const SECRET_MESSAGE = "Secret pets can't be deleted."
+const SECRET_FUSION_QUESTION = "Fuse %d %s?\n%s will be gone forever.\nThe new pet gets a new number, under your name."
 
 # --- Références aux Nœuds ---
 @onready var main_area: MarginContainer = $MarginContainer
@@ -59,6 +61,8 @@ var quantity_slider: HSlider
 var _grouped_inventory: Array[Dictionary] = []
 var _selected_group_key: String = ""
 var _selected_equipped_id: int = NO_PET_ID
+# Numéro de l'exemplaire montré dans les détails d'un secret ; 0 : le plus petit.
+var _shown_number: int = 0
 var _displayed_model_key: String = ""
 var _sort_options = ["Rarity"] + EQUIP_BEST_STATS + ["Count"]
 var _current_sort_index = 0
@@ -87,6 +91,8 @@ func _ready():
 	fuse_button.pressed.connect(_on_fuse_pressed)
 	lock_button.pressed.connect(_on_lock_pressed)
 	delete_button.pressed.connect(_on_delete_pressed)
+	%PreviousCopyButton.pressed.connect(_show_other_copy.bind(-1))
+	%NextCopyButton.pressed.connect(_show_other_copy.bind(1))
 	fuse_all_button.pressed.connect(_on_fuse_all_pressed)
 	sort_by_button.pressed.connect(_on_sort_by_pressed)
 	search_bar.text_changed.connect(_on_search_changed)
@@ -167,15 +173,18 @@ func redraw_inventory():
 	_sync_mass_selection()
 	_restore_selection()
 
-# 🔹 Affiche les détails d'un groupe de pets non équipés.
+# 🔹 Affiche les détails d'un groupe de pets non équipés. Des secrets se regardent un par un.
 func display_pet_details(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
 	if pet_group.is_empty():
 		_hide_details_panel()
 		return
+	if group_key != _selected_group_key:
+		_shown_number = 0
 	_selected_group_key = group_key
 	_selected_equipped_id = NO_PET_ID
-	_show_details(pet_group.data, pet_group.count, false)
+	_show_details(_get_shown_pet(pet_group), pet_group.count, false)
+	_show_copy_place(pet_group)
 
 # 🔹 Affiche les détails d'un pet équipé (clic sur un slot d'équipe).
 func display_equipped_pet(pet_instance: Dictionary):
@@ -247,17 +256,33 @@ func _on_equip_pressed():
 		_selected_equipped_id = NO_PET_ID
 		if not pet_instance.is_empty():
 			_selected_group_key = _make_group_key(pet_instance)
+			_shown_number = pet_instance.copy.get("number", 0)
 		await _act_on_selection(Backend.unequip_pet.bind(pet_id))
 		return
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if not pet_group.is_empty():
-		await _act_on_selection(Backend.equip_pet.bind(pet_group.first_id))
+		await _act_on_selection(Backend.equip_pet.bind(_get_shown_pet(pet_group).unique_id))
 
-# 🔹 Fusionne des pets du groupe sélectionné.
+# 🔹 Fusionne des pets du groupe sélectionné. Pour des secrets, demande avant : leurs numéros disparaissent, les derniers d'abord.
 func _on_fuse_pressed():
 	var pet_group = _get_group_from_key(_selected_group_key)
-	if not pet_group.is_empty():
-		await _act_on_selection(Backend.fuse_pets.bind(pet_group.first_id))
+	if pet_group.is_empty():
+		return
+	var fuse = _act_on_selection.bind(Backend.fuse_pets.bind(pet_group.data.unique_id))
+	if pet_group.data.copy.is_empty():
+		await fuse.call()
+		return
+	var numbers = pet_group.pets.slice(-DataManager.get_fusion_cost()).map(func(pet): return pet.copy.number)
+	_ask_confirmation("Fuse", tr(SECRET_FUSION_QUESTION) % [numbers.size(), _get_label(pet_group.data), SecretCopy.get_numbers_text(numbers)], fuse)
+
+# 🔹 Montre un autre exemplaire du secret affiché : le suivant ou le précédent, en boucle.
+func _show_other_copy(step: int):
+	var pet_group = _get_group_from_key(_selected_group_key)
+	if pet_group.is_empty():
+		return
+	var place = pet_group.pets.find(_get_shown_pet(pet_group))
+	_shown_number = pet_group.pets[posmod(place + step, pet_group.pets.size())].copy.number
+	display_pet_details(_selected_group_key)
 
 # 🔹 Verrouille ou libère tous les pets de la sorte affichée.
 func _on_lock_pressed():
@@ -278,7 +303,7 @@ func _on_delete_pressed():
 	var pet_group = _get_group_from_key(_selected_group_key)
 	if pet_group.is_empty():
 		return
-	var question = "Supprimer 1x %s ?" % _get_label(pet_group.data)
+	var question = tr("Delete 1x %s?") % _get_label(pet_group.data)
 	_ask_delete_confirmation(question, {_selected_group_key: 1}, _delete_one.bind(_selected_group_key))
 
 # 🔹 Supprime la sélection du mode Mass Delete, après confirmation si l'option est active.
@@ -286,7 +311,7 @@ func _on_mass_delete_confirm_pressed():
 	var pet_count = _get_mass_selection_total()
 	if pet_count == 0:
 		return
-	_ask_delete_confirmation("Supprimer %d pet(s) ?" % pet_count, _mass_selection, _delete_mass_selection)
+	_ask_delete_confirmation(tr_n("Delete %d pet?", "Delete %d pets?", pet_count) % pet_count, _mass_selection, _delete_mass_selection)
 
 # 🔹 Applique la quantité choisie au slider au groupe actif.
 func _on_quantity_slider_changed(new_value: float):
@@ -347,7 +372,7 @@ func _build_header_buttons():
 	header.add_child(equip_best_button)
 	var teams_button = Button.new()
 	teams_button.text = "Teams"
-	teams_button.tooltip_text = "Enregistrer une équipe ou en reprendre une"
+	teams_button.tooltip_text = "Save a team or load one"
 	teams_button.visible = DataManager.get_max_team_presets() > 0
 	teams_button.pressed.connect(team_presets_menu.show)
 	team_presets_menu.visibility_changed.connect(_on_team_presets_menu_toggled)
@@ -374,7 +399,7 @@ func _build_mass_delete_bar():
 	mass_confirm_button.pressed.connect(_on_mass_delete_confirm_pressed)
 	mass_delete_bar.add_child(mass_confirm_button)
 	var cancel_button = Button.new()
-	cancel_button.text = "Annuler"
+	cancel_button.text = "Cancel"
 	cancel_button.pressed.connect(_set_mass_delete_mode.bind(false))
 	mass_delete_bar.add_child(cancel_button)
 
@@ -391,7 +416,7 @@ func _build_quantity_box():
 	quantity_edit.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	quantity_edit.flat = true
 	quantity_edit.select_all_on_focus = true
-	quantity_edit.tooltip_text = "Clique pour saisir la quantité au clavier"
+	quantity_edit.tooltip_text = "Click to type the amount"
 	quantity_edit.text_submitted.connect(_on_quantity_typed)
 	quantity_edit.focus_exited.connect(_on_quantity_focus_exited)
 	quantity_row.add_child(quantity_edit)
@@ -426,7 +451,7 @@ func _toggle_mass_selection(group_key: String):
 	if pet_group.is_empty():
 		return
 	if DataManager.is_kind_locked(group_key) or pet_group.data.strength > 0.0:
-		DataManager.notify(SECRET_MESSAGE if pet_group.data.strength > 0.0 else LOCKED_MESSAGE)
+		DataManager.notify(tr(SECRET_MESSAGE) if pet_group.data.strength > 0.0 else tr(LOCKED_MESSAGE))
 		return
 	var quantity = _mass_selection.get(group_key, 0)
 	var was_active = group_key == _mass_active_key
@@ -469,8 +494,8 @@ func _sync_mass_selection():
 # 🔹 Met à jour le compteur, le bouton de suppression et le slider du groupe actif.
 func _refresh_mass_delete_bar():
 	var total = _get_mass_selection_total()
-	mass_selection_label.text = "Sélection : %d pet(s)" % total
-	mass_confirm_button.text = "Supprimer (%d)" % total
+	mass_selection_label.text = tr("Selected pets: %d") % total
+	mass_confirm_button.text = tr("Delete (%d)") % total
 	mass_confirm_button.disabled = total == 0
 	var active_group = _get_group_from_key(_mass_active_key)
 	quantity_box.visible = not active_group.is_empty() and active_group.count > 1
@@ -519,9 +544,13 @@ func _ask_delete_confirmation(question: String, quantities: Dictionary, on_confi
 	if not SaveManager.load_setting("gameplay/confirm_delete", true):
 		on_confirmed.call()
 		return
+	_ask_confirmation("Delete", question + _get_dust_text(quantities), on_confirmed)
+
+# 🔹 Ouvre une fenêtre de confirmation, qui se supprime une fois fermée.
+func _ask_confirmation(title: String, question: String, on_confirmed: Callable):
 	var dialog = ConfirmationDialog.new()
-	dialog.title = "Supprimer"
-	dialog.dialog_text = question + _get_dust_text(quantities)
+	dialog.title = title
+	dialog.dialog_text = question
 	add_child(dialog)
 	dialog.confirmed.connect(on_confirmed)
 	dialog.confirmed.connect(dialog.queue_free)
@@ -534,7 +563,7 @@ func _get_dust_text(quantities: Dictionary) -> String:
 	for group_key in quantities:
 		var pet_data = _get_group_from_key(group_key).data
 		Dust.add(gained_dust, Dust.get_deletion_gain(pet_data.base_name, pet_data.type.name, quantities[group_key]))
-	return "" if gained_dust.is_empty() else "\nTu recevras %s." % Dust.format(gained_dust)
+	return "" if gained_dust.is_empty() else "\n" + tr("You will get %s.") % Dust.format(gained_dust)
 
 # 🔹 Reconstruit la barre d'équipe avec un slot par place disponible.
 func _redraw_team_bar():
@@ -557,30 +586,48 @@ func _redraw_team_bar():
 func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	details_panel.visible = true
 	var rarity_name = GameConfig.get_pet_rarity(pet_data.base_name)
-	var count_text = "Équipé" if is_equipped else "x%d" % count_owned
+	var count_text = tr("Equipped") if is_equipped else "x%d" % count_owned
 	pet_name_label.text = "%s [%s]" % [_get_label(pet_data), count_text]
 	rarity_label.text = rarity_name
 	rarity_label.add_theme_color_override("font_color", GameConfig.rarities[rarity_name].color)
 	chance_label.text = "(%s)" % NumberFormat.format_chance(GameConfig.get_combined_chance(pet_data))
+	_show_copy(pet_data.copy)
 	var is_secret = pet_data.strength > 0.0
 	var stats = DataManager.get_real_stats(pet_data)
 	%StrengthLabel.visible = is_secret
-	%StrengthLabel.text = "Force : %d%% du meilleur\npet normal de ton équipe" % roundi(100.0 * pet_data.strength)
-	coin_boost_label.text = "Coins : +%s/s" % NumberFormat.format_gain(stats.CoinBoost)
-	luck_boost_label.text = "Luck : %s" % NumberFormat.format_bonus(stats.LuckBoost)
-	gem_boost_label.text = "Gems : +%s/s" % NumberFormat.format_gain(stats.GemBoost)
+	%StrengthLabel.text = tr("Power: %d%% of the best\nnormal pet in your team") % roundi(100.0 * pet_data.strength)
+	coin_boost_label.text = tr("Coins: +%s/s") % NumberFormat.format_gain(stats.CoinBoost)
+	luck_boost_label.text = tr("Luck: %s") % NumberFormat.format_bonus(stats.LuckBoost)
+	gem_boost_label.text = tr("Gems: +%s/s") % NumberFormat.format_gain(stats.GemBoost)
 	var is_locked = DataManager.is_kind_locked(_make_group_key(pet_data))
 	_update_equip_button_state(is_equipped)
 	_update_fuse_button_state(pet_data, count_owned, is_equipped, is_locked)
 	lock_button.visible = DataManager.can_lock_pets
 	lock_button.disabled = false
-	lock_button.text = "Déverrouiller" if is_locked else "Verrouiller"
-	delete_button.text = "Delete : bloqué" if is_locked else "Delete"
+	lock_button.text = "Unlock" if is_locked else "Lock"
+	delete_button.text = "Delete (locked)" if is_locked else "Delete"
 	delete_button.visible = not is_secret
 	delete_button.disabled = is_equipped or is_locked
 	if _is_waiting:
 		_block_action_buttons()
 	_update_details_model(pet_data)
+
+# 🔹 Affiche le numéro d'un secret, qui l'a trouvé et quand. Un pet normal (copy vide) n'a rien de tout ça.
+func _show_copy(copy: Dictionary):
+	%CopyBox.visible = not copy.is_empty()
+	%PreviousCopyButton.visible = false
+	%NextCopyButton.visible = false
+	if not copy.is_empty():
+		%CopyLabel.text = SecretCopy.get_number_text(copy.number)
+		%FinderLabel.text = "%s\n%s" % [SecretCopy.get_finder_text(copy.finder), SecretCopy.get_date_text(copy.found_at)]
+
+# 🔹 Si le joueur a plusieurs exemplaires du secret affiché, dit lequel est montré et permet de passer aux autres.
+func _show_copy_place(pet_group: Dictionary):
+	if pet_group.pets.size() < 2:
+		return
+	%CopyLabel.text += "  (%d/%d)" % [pet_group.pets.find(_get_shown_pet(pet_group)) + 1, pet_group.pets.size()]
+	%PreviousCopyButton.visible = true
+	%NextCopyButton.visible = true
 
 # 🔹 Règle le bouton Equip / Unequip selon la sélection et les places libres.
 func _update_equip_button_state(is_equipped: bool):
@@ -601,10 +648,10 @@ func _update_fuse_button_state(pet_data: Dictionary, count_owned: int, is_equipp
 		fuse_button.disabled = true
 		return
 	if is_locked:
-		fuse_button.text = "Fuse : bloqué"
+		fuse_button.text = "Fuse (locked)"
 		fuse_button.disabled = true
 		return
-	fuse_button.text = "Fuse: %d/%d" % [count_owned, DataManager.get_fusion_cost()]
+	fuse_button.text = tr("Fuse: %d/%d") % [count_owned, DataManager.get_fusion_cost()]
 	fuse_button.disabled = count_owned < DataManager.get_fusion_cost()
 
 # 🔹 Affiche le modèle 3D du pet sélectionné, sans le recréer s'il est déjà affiché.
@@ -636,7 +683,8 @@ func _make_group_key(pet_data: Dictionary) -> String:
 func _get_label(pet_data: Dictionary) -> String:
 	return GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
 
-# 🔹 Regroupe les pets non équipés par espèce et par type.
+# 🔹 Regroupe les pets non équipés par espèce et par type. pets : un seul pet, ils sont tous pareils ; ou tous les exemplaires d'un
+# secret, du plus petit numéro au plus grand. data : le premier.
 func _group_inventory():
 	_grouped_inventory.clear()
 	var temp_groups = {}
@@ -647,20 +695,23 @@ func _group_inventory():
 		if not temp_groups.has(key):
 			temp_groups[key] = {
 				"key": key,
-				"data": pet_instance,
 				"rarity_order": GameConfig.get_rarity_order(pet_instance.base_name),
 				"count": 0,
-				"first_id": pet_instance.unique_id
+				"pets": [pet_instance]
 			}
+		elif not pet_instance.copy.is_empty():
+			temp_groups[key].pets.append(pet_instance)
 		temp_groups[key].count += 1
 	for group in temp_groups.values():
+		group.pets.sort_custom(func(a, b): return a.copy.number < b.copy.number)
+		group.data = group.pets[0]
 		_grouped_inventory.append(group)
 
 # 🔹 Trie les groupes selon le critère choisi et met à jour le texte du bouton de tri.
 func _sort_grouped_inventory():
 	var sort_by = _sort_options[_current_sort_index]
-	sort_by_button.text = "Trier par : %s" % sort_by.capitalize()
-	equip_best_button.tooltip_text = "Équipe les meilleurs pets en %s" % (sort_by if sort_by in EQUIP_BEST_STATS else DEFAULT_EQUIP_BEST_STAT).capitalize()
+	sort_by_button.text = tr("Sort by: %s") % tr(sort_by.capitalize())
+	equip_best_button.tooltip_text = tr("Equips your best pets by %s") % tr((sort_by if sort_by in EQUIP_BEST_STATS else DEFAULT_EQUIP_BEST_STAT).capitalize())
 	_grouped_inventory.sort_custom(func(a, b):
 		match sort_by:
 			"Rarity":
@@ -691,6 +742,13 @@ func _get_group_from_key(key: String) -> Dictionary:
 			return group
 	return {}
 
+# 🔹 Retourne le pet montré dans les détails d'un groupe : l'exemplaire choisi d'un secret. S'il vient de partir, celui d'après.
+func _get_shown_pet(pet_group: Dictionary) -> Dictionary:
+	for pet in pet_group.pets:
+		if pet.copy.get("number", 0) >= _shown_number:
+			return pet
+	return pet_group.pets.back()
+
 # 🔹 Retourne le pet affiché dans le panneau de détails, ou un dictionnaire vide.
 func _get_selected_pet() -> Dictionary:
 	if _selected_equipped_id != NO_PET_ID:
@@ -702,7 +760,7 @@ func _delete_one(group_key: String):
 	var pet_group = _get_group_from_key(group_key)
 	if pet_group.is_empty():
 		return
-	await _act_on_selection(Backend.delete_pets.bind([pet_group.first_id]))
+	await _act_on_selection(Backend.delete_pets.bind([pet_group.data.unique_id]))
 
 # 🔹 Envoie une action sur le pet affiché. Ses boutons sont bloqués jusqu'au redessin qui suit la réponse : un deuxième clic viserait le même pet.
 func _act_on_selection(action: Callable):

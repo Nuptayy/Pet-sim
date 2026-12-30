@@ -10,11 +10,11 @@ signal gems_updated(new_gem_count)
 signal team_presets_changed
 signal upgrades_changed
 signal index_status_changed
-signal pity_changed(egg_name)
 signal achievements_changed
 signal dust_changed
 signal relics_changed
 signal prestige_changed
+signal trade_changed
 signal message_emitted(text)
 
 # --- Constantes ---
@@ -38,6 +38,8 @@ var total_gems_earned: int = 0
 var fusions: int = 0
 var criticals: int = 0
 var rarest_pet_ever_owned: Dictionary = {}
+# Œufs ouverts d'affilée. Le serveur la remet à zéro après une longue pause (GameConfig.streak_break_seconds).
+var streak: int = 0
 
 var player_inventory: Array[Dictionary] = []
 var equipped_pets: Array[int] = []
@@ -50,7 +52,8 @@ var discovered_pets: Dictionary = {}
 var new_discoveries: Dictionary = {}
 var auto_delete_filters: Dictionary = {}
 var egg_index_status: Dictionary = {}
-var pity: Dictionary = {}
+# Secret que le joueur traque : son pity monte plus vite. Vide : aucun.
+var hunted_secret: String = ""
 
 # Paliers réclamés et paliers à réclamer, rangés {succès: nombre de paliers}. title : {achievement_id, tier}, ou vide.
 var has_achievements: bool = false
@@ -82,8 +85,19 @@ var can_be_private: bool = false
 var upgrade_levels: Dictionary = {}
 var offline_hatch_target: String = ""
 
+# Trades, tels que le serveur les montre (server/app/trade.py). trade : celui en cours, ou vide : {id, version, partner,
+# given (numéros des pets du joueur), received (lignes lues par TradePets.gd), is_confirmed, is_partner_confirmed, ends_at_ms
+# (heure de l'échange sur l'horloge du jeu ; 0 : les deux n'ont pas validé)}. Une invitation : {pseudo, ends_at_ms}.
+# live_version : numéro de ce que le joueur voit ; 0 : rien encore, ou un serveur sans trades.
+var live_version: int = 0
+var trade: Dictionary = {}
+var trade_invites: Array = []
+var sent_trade_invite: Dictionary = {}
+
 # --- État Interne ---
 var _owned_counts: Dictionary = {}
+var _last_trade_notice: int = 0
+var _left_trade_id: int = 0
 
 
 # --- Messages ---
@@ -124,7 +138,7 @@ func load_state(state: Dictionary, is_new_session: bool):
 	luck_percent = int(state.get("luck_percent", 100))
 	can_be_private = state.has("private")
 	is_private = state.get("private", false)
-	pity = state.get("pity", {})
+	set_hunted_secret(state.get("hunted_secret"))
 	has_achievements = state.has("achievements")
 	claimed_tiers = _to_int_values(state.get("achievements", {}))
 	title = _read_title(state.get("title"))
@@ -139,7 +153,7 @@ func load_state(state: Dictionary, is_new_session: bool):
 	comforts = state.comforts
 	var owned_before = _owned_counts
 	_owned_counts = {}
-	player_inventory = _create_pets(state.pets)
+	player_inventory = _create_pets(state.pets, state.get("secret_pets", []))
 	player_inventory.sort_custom(func(a, b): return a.unique_id < b.unique_id)
 	if is_new_session:
 		new_slots = {}
@@ -155,8 +169,6 @@ func load_state(state: Dictionary, is_new_session: bool):
 	achievements_changed.emit()
 	relics_changed.emit()
 	prestige_changed.emit()
-	for egg_name in pity:
-		pity_changed.emit(egg_name)
 
 # 🔹 Convertit en entiers les valeurs d'un dictionnaire reçu du serveur (les nombres d'un JSON sont tous décimaux).
 func _to_int_values(values: Dictionary) -> Dictionary:
@@ -180,6 +192,7 @@ func set_progress(progress: Dictionary):
 	total_gems_earned = int(progress.total_gems_earned)
 	fusions = int(progress.get("fusions", 0))
 	criticals = int(progress.get("criticals", 0))
+	streak = int(progress.get("streak", 0))
 	if int(progress.gems) != gems:
 		gems = int(progress.gems)
 		gems_updated.emit(gems)
@@ -211,8 +224,8 @@ func get_pet_by_id(pet_id: int) -> Dictionary:
 			return pet
 	return {}
 
-# 🔹 Applique en une fois des retraits et des ajouts de pets, rangés {espèce: {type: [numéros]}}, avec un seul signal.
-func apply_inventory_change(removed_ids: Array, added_pets: Dictionary):
+# 🔹 Applique en une fois des retraits et des ajouts de pets, rangés comme dans _create_pets, avec un seul signal.
+func apply_inventory_change(removed_ids: Array, added_pets: Dictionary, secret_pets: Array = []):
 	var owned_before = _owned_counts.duplicate()
 	if not removed_ids.is_empty():
 		var id_set = {}
@@ -225,7 +238,7 @@ func apply_inventory_change(removed_ids: Array, added_pets: Dictionary):
 			else:
 				kept.append(pet)
 		player_inventory = kept
-	player_inventory.append_array(_create_pets(added_pets))
+	player_inventory.append_array(_create_pets(added_pets, secret_pets))
 	_update_new_slots(owned_before)
 	inventory_updated.emit()
 	total_pet_count_changed.emit(player_inventory.size())
@@ -259,7 +272,12 @@ func _update_new_slots(owned_before: Dictionary):
 			new_slots[kind_key] = true
 
 # 🔹 Crée et compte les pets d'un inventaire rangé {espèce: {type: [numéros]}}. Les pets d'une même sorte partagent leurs stats.
-func _create_pets(pets_by_kind: Dictionary) -> Array[Dictionary]:
+# secret_pets : une ligne [numéro du pet, numéro d'exemplaire, pseudo de celui qui l'a trouvé, heure] par pet secret. Elle
+# devient le champ « copy » du pet, vide pour les autres (textes dans SecretCopy.gd).
+func _create_pets(pets_by_kind: Dictionary, secret_pets: Array) -> Array[Dictionary]:
+	var copies = {}
+	for line in secret_pets:
+		copies[int(line[0])] = {"number": int(line[1]), "finder": line[2], "found_at": int(line[3])}
 	var pets: Array[Dictionary] = []
 	for pet_name in pets_by_kind:
 		for type_name in pets_by_kind[pet_name]:
@@ -269,7 +287,10 @@ func _create_pets(pets_by_kind: Dictionary) -> Array[Dictionary]:
 			var kind_key = get_kind_key(pet_name, type_name)
 			_owned_counts[kind_key] = _owned_counts.get(kind_key, 0) + pets_by_kind[pet_name][type_name].size()
 			for pet_id in pets_by_kind[pet_name][type_name]:
-				pets.append({"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats, "strength": strength})
+				pets.append({
+					"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats, "strength": strength,
+					"copy": copies.get(int(pet_id), {})
+				})
 	return pets
 
 # 🔹 Retourne ce qu'un pet ajoute à l'équipe actuelle : ses stats, ou pour un secret, une part de celles du meilleur pet normal équipé.
@@ -372,13 +393,22 @@ func get_discovered_types(index: Dictionary = get_own_index()) -> Array:
 	return get_all_types().filter(func(type_name):
 		return type_name == GameConfig.BASE_TYPE or index.pets.values().any(func(types): return types.has(type_name)))
 
+# 🔹 Indique si le joueur connaît un type : il en a trouvé un pet, ou en a reçu un dans un trade (peut-être devenu de la poussière).
+func is_type_known(type_name: String) -> bool:
+	return type_name in get_discovered_types() or get_dust(type_name) > 0.0 \
+		or _owned_counts.keys().any(func(kind_key): return _owned_counts[kind_key] > 0 and kind_key.ends_with("_" + type_name))
+
 # 🔹 Retourne le nom d'un type, ou « ??? » tant que le joueur n'en a eu aucun pet : il reste caché partout, comme son onglet dans l'index.
 func get_type_label(type_name: String) -> String:
-	return type_name if type_name in get_discovered_types() else HIDDEN_TYPE_NAME
+	return type_name if is_type_known(type_name) else HIDDEN_TYPE_NAME
 
 # 🔹 Retourne la couleur d'un type, ou du gris tant qu'il est caché.
 func get_type_label_color(type_name: String) -> Color:
-	return GameConfig.get_type_color(type_name) if type_name in get_discovered_types() else HIDDEN_TYPE_COLOR
+	return GameConfig.get_type_color(type_name) if is_type_known(type_name) else HIDDEN_TYPE_COLOR
+
+# 🔹 Compte les pets trouvés dans l'index du joueur, une fois par type, secrets compris : ce que compte le Collector.
+func count_discoveries() -> int:
+	return discovered_pets.values().reduce(func(total, types): return total + types.size(), 0)
 
 # 🔹 Pourcentage de l'index complété : chaque pet compte une fois par type. Les pets secrets ne comptent pas.
 func get_index_completion(index: Dictionary = get_own_index()) -> float:
@@ -408,16 +438,15 @@ func get_finished_eggs(type_names: Array, index: Dictionary = get_own_index()) -
 	return count
 
 
-# --- Jauges des Pets Rares ---
+# --- Secret Traqué ---
 
-# 🔹 Retourne les jauges d'un œuf, rangées {espèce: {fill, boost}} (vide si le serveur n'en a pas).
-func get_egg_pity(egg_name: String) -> Dictionary:
-	return pity.get(egg_name, {})
+# 🔹 Retient le secret traqué (null : aucun).
+func set_hunted_secret(pet_name):
+	hunted_secret = "" if pet_name == null else pet_name
 
-# 🔹 Remplace les jauges d'un œuf, puis prévient l'interface.
-func set_egg_pity(egg_name: String, gauges: Dictionary):
-	pity[egg_name] = gauges
-	pity_changed.emit(egg_name)
+# 🔹 Retourne combien de fois plus vite monte le pity du secret traqué. 1 : le joueur n'a pas encore cette récompense.
+func get_hunt_speed() -> float:
+	return bonuses.get("hunt_speed", 1.0)
 
 
 # --- Succès et Titres ---
@@ -438,9 +467,9 @@ func set_ready_tiers(tiers: Dictionary):
 		return
 	var new_ids = ready_tiers.keys().filter(func(id): return ready_tiers[id] > maxi(known_tiers.get(id, 0), get_claimed_tiers(id)))
 	if new_ids.size() == 1:
-		notify("Succès terminé : %s !" % GameConfig.achievements[new_ids[0]].name)
+		notify(tr("Achievement complete: %s!") % tr(GameConfig.achievements[new_ids[0]].name))
 	elif new_ids.size() > 1:
-		notify("%d succès terminés !" % new_ids.size())
+		notify(tr("%d achievements complete!") % new_ids.size())
 	achievements_changed.emit()
 
 # 🔹 Indique si les gains affichés terminent un palier que le serveur n'a pas encore confirmé.
@@ -518,6 +547,18 @@ func set_relic_level(relic_id: String, new_level: int):
 	relic_levels[relic_id] = new_level
 	relics_changed.emit()
 
+# 🔹 Compte les niveaux d'une relic que la poussière du joueur peut payer d'un coup. Même calcul que _raise_relic sur le serveur.
+func count_affordable_levels(relic_id: String) -> int:
+	var level = get_relic_level(relic_id)
+	var prices = {}
+	while not GameConfig.is_relic_maxed(relic_id, level):
+		var dust_type = GameConfig.get_relic_dust_type(relic_id, level)
+		prices[dust_type] = prices.get(dust_type, 0.0) + GameConfig.get_relic_cost(relic_id, level)
+		if get_dust(dust_type) < prices[dust_type]:
+			break
+		level += 1
+	return level - get_relic_level(relic_id)
+
 
 # --- Gem Tree ---
 
@@ -542,6 +583,17 @@ func is_upgrade_open(upgrade_id: String) -> bool:
 func set_upgrade_level(upgrade_id: String, new_level: int):
 	upgrade_levels[upgrade_id] = new_level
 	upgrades_changed.emit()
+
+
+# 🔹 Retourne la luck en plus que donne la série en cours (0.05 pour +5 %).
+func get_streak_bonus() -> float:
+	var level = get_upgrade_level("streak")
+	return 0.0 if level == 0 else GameConfig.get_upgrade_bonus("streak", level) * minf(1.0, streak / float(GameConfig.streak_full_eggs))
+
+# 🔹 Retourne les Coins en plus que donnent les pets de l'index (0.05 pour +5 %).
+func get_collector_bonus() -> float:
+	var level = get_upgrade_level("collector")
+	return 0.0 if level == 0 else GameConfig.get_upgrade_bonus("collector", level) * count_discoveries()
 
 
 # --- Prestige et Rebirth ---
@@ -621,6 +673,60 @@ func get_auto_prestige_ratio() -> float:
 # 🔹 Indique si le prestige automatique doit partir : il est allumé, et rapporte assez. Le premier du cycle part dès le premier palier de points.
 func is_auto_prestige_ready() -> bool:
 	return "auto_prestige" in comforts and get_pending_points() >= maxf(GameConfig.prestige.first_points, received_points * get_auto_prestige_ratio())
+
+
+# --- Trades ---
+
+# 🔹 Oublie tout des trades : une partie vient de s'ouvrir.
+func reset_live():
+	live_version = 0
+	trade = {}
+	trade_invites = []
+	sent_trade_invite = {}
+	trade_changed.emit()
+
+# 🔹 Retient ce que le serveur montre maintenant, et prévient l'interface. Retourne son dernier message {id, kind, pseudo}, ou un
+# dictionnaire vide si le joueur l'a déjà vu. Un état plus vieux que celui affiché est ignoré : deux connexions les apportent.
+func set_live(view: Dictionary) -> Dictionary:
+	if int(view.version) <= live_version:
+		return {}
+	var is_first_view = live_version == 0
+	live_version = int(view.version)
+	trade = _read_trade(view.trade)
+	trade_invites = view.invites.map(_read_invite)
+	sent_trade_invite = {} if view.sent_invite == null else _read_invite(view.sent_invite)
+	trade_changed.emit()
+	if view.notice == null or int(view.notice.id) <= _last_trade_notice:
+		return {}
+	_last_trade_notice = int(view.notice.id)
+	# Au lancement, ce message date d'une partie d'avant.
+	return {} if is_first_view else view.notice
+
+# 🔹 Ferme le trade en cours sans attendre le serveur : le joueur vient de le quitter.
+func forget_trade():
+	_left_trade_id = trade.get("id", 0)
+	trade = {}
+	sent_trade_invite = {}
+	trade_changed.emit()
+
+# 🔹 Lit le trade montré par le serveur (null : aucun).
+func _read_trade(shown) -> Dictionary:
+	if shown == null or int(shown.id) == _left_trade_id:
+		return {}
+	return {
+		"id": int(shown.id), "version": int(shown.version), "partner": shown.partner,
+		"given": shown.given.map(func(pet_id): return int(pet_id)), "received": shown.received,
+		"is_confirmed": shown.is_confirmed, "is_partner_confirmed": shown.is_partner_confirmed,
+		"ends_at_ms": 0 if shown.seconds_left == null else _get_moment(shown.seconds_left)
+	}
+
+# 🔹 Lit une invitation montrée par le serveur.
+func _read_invite(shown: Dictionary) -> Dictionary:
+	return {"pseudo": shown.pseudo, "ends_at_ms": _get_moment(shown.seconds_left)}
+
+# 🔹 Retourne l'heure, sur l'horloge du jeu, d'un moment qui arrive dans quelques secondes.
+func _get_moment(seconds_left: float) -> int:
+	return Time.get_ticks_msec() + roundi(seconds_left * 1000.0)
 
 
 # --- Bonus du Joueur ---

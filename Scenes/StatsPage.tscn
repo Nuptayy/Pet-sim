@@ -41,7 +41,7 @@ layout_mode = 2
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_fonts/font = SubResource("FontVariation_4tcc3")
-text = "Statistiques"
+text = "Stats"
 
 [node name="HSeparator" type="HSeparator" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
@@ -54,16 +54,16 @@ columns = 2
 
 [node name="Label22" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Titre :"
+text = "Title:"
 
 [node name="PlayerTitleLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Aucun"
+text = "None"
 
 [node name="Label" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Temps de jeu :"
+text = "Time played:"
 
 [node name="TimePlayedLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -72,16 +72,25 @@ text = "00:00:00"
 
 [node name="Label3" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Œufs ouverts :"
+text = "Eggs hatched:"
 
 [node name="EggsHatchedLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
+[node name="StreakTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Eggs hatched in a row:"
+
+[node name="StreakLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
 [node name="Label5" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Luck actuelle :"
+text = "Current luck:"
 
 [node name="CurrentLuckLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -90,7 +99,7 @@ text = "x1.0"
 
 [node name="SecretLuckTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Luck des secrets :"
+text = "Secret luck:"
 
 [node name="SecretLuckLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -99,7 +108,7 @@ text = "0"
 
 [node name="Label7" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Vitesse d'éclosion :"
+text = "Hatch speed:"
 
 [node name="HatchSpeedLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -108,7 +117,7 @@ text = "1s"
 
 [node name="CriticalChanceTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Chance d'éclosion critique :"
+text = "Critical hatch chance:"
 
 [node name="CriticalChanceLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -117,7 +126,7 @@ text = "0.0%"
 
 [node name="Label9" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Coins gagnés :"
+text = "Coins earned:"
 
 [node name="TotalCoinsLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -126,7 +135,7 @@ text = "0"
 
 [node name="Label10" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Gems gagnés :"
+text = "Gems earned:"
 
 [node name="TotalGemsLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -135,16 +144,16 @@ text = "0"
 
 [node name="Label12" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Pet le plus rare :"
+text = "Rarest pet:"
 
 [node name="RarestPetLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "N/A"
+text = "None"
 
 [node name="Label14" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Coins par seconde :"
+text = "Coins per second:"
 
 [node name="CoinsPerSecondLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -153,7 +162,7 @@ text = "0"
 
 [node name="Label16" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Gems par seconde :"
+text = "Gems per second:"
 
 [node name="GemsPerSecondLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -162,7 +171,7 @@ text = "0"
 
 [node name="PrestigesTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Prestiges :"
+text = "Prestiges:"
 
 [node name="PrestigesLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -171,7 +180,7 @@ text = "0"
 
 [node name="RebirthsTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Rebirths :"
+text = "Rebirths:"
 
 [node name="RebirthsLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -180,7 +189,7 @@ text = "0"
 
 [node name="Label18" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Index complété :"
+text = "Index completed:"
 
 [node name="IndexCompletionLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -189,7 +198,7 @@ text = "0%"
 
 [node name="Label20" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
-text = "Œufs finis :"
+text = "Finished eggs:"
 
 [node name="FinishedEggsLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 unique_name_in_owner = true
@@ -202,4 +211,4 @@ layout_mode = 2
 [node name="BackButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Retour"
+text = "Back"

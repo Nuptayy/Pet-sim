@@ -38,5 +38,5 @@ func _refresh():
 	elif %Gauge.visible:
 		%StatusLabel.text = "%s / %s Coins" % [NumberFormat.format_short(DataManager.cycle_coins), NumberFormat.format_short(next_coins)]
 	else:
-		%StatusLabel.text = "Prochain point : %s Coins" % NumberFormat.format_short(next_coins)
+		%StatusLabel.text = tr("Next point: %s Coins") % NumberFormat.format_short(next_coins)
 	%StatusLabel.add_theme_color_override("font_color", READY_COLOR if points > 0 else WAITING_COLOR)

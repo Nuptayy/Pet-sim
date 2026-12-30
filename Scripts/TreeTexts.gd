@@ -4,6 +4,7 @@ extends RefCounted
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Language = preload("res://Scripts/Language.gd")
 const UNKNOWN_ICON = preload("res://Assets/UI/unknown_pet.svg")
 const ICON_PATH = "res://Assets/UI/tree/%s.svg"
 const HIDDEN_NAME = "???"
@@ -24,6 +25,11 @@ const ICONS = {
 	"team_presets": "presets",
 	"offline_rewards": "offline",
 	"offline_time_limit": "clock",
+	"streak": "streak",
+	"lucky_eggs": "lucky_eggs",
+	"mega_critical": "mega_critical",
+	"lucky_fusion": "lucky_fusion",
+	"collector": "collector",
 	"coins": "coins",
 	"gems": "gems",
 	"luck": "luck",
@@ -38,37 +44,53 @@ const ICONS = {
 	"rebirth": "rebirth"
 }
 
-# Ce que comptent les améliorations qui ne donnent pas un pourcentage.
+# Ce que comptent les améliorations qui ne donnent pas un pourcentage, au singulier et au pluriel.
 const UPGRADE_UNITS = {
-	"hatch_max": "+%d œufs",
-	"team_slots": "+%d places",
-	"inventory_slots": "+%d places",
-	"team_presets": "+%d équipes",
-	"offline_time_limit": "+%d h"
+	"hatch_max": ["+%s egg", "+%s eggs"],
+	"team_slots": ["+%s slot", "+%s slots"],
+	"inventory_slots": ["+%s slot", "+%s slots"],
+	"team_presets": ["+%s team", "+%s teams"],
+	"offline_time_limit": ["+%s h", "+%s h"]
 }
 
-# Nom et explication de chaque effet de l'arbre de prestige. « %s » : la valeur du node.
+# Ce que donnent en ce moment les améliorations qui dépendent de ce que fait le joueur.
+const STREAK_EFFECT = "Your streak: %s eggs, %s luck"
+const COLLECTOR_EFFECT = "Pets found: %d, %s Coins"
+const PER_PET = "%s per pet"
+
+# Nom et explication de chaque effet de l'arbre de prestige, puis son nom au pluriel s'il change. « %s » : la valeur du node.
 const EFFECTS = {
-	"coins": ["Coins x%s", "Multiplie les Coins gagnés par ton équipe."],
-	"gems": ["Gems x%s", "Multiplie les Gems gagnées par ton équipe."],
-	"luck": ["Luck x%s", "Multiplie ta luck."],
-	"secret_luck": ["Secrets x%s", "Multiplie la chance d'avoir un pet secret."],
-	"types": ["Types rares x%s", "Multiplie la chance de chaque type rare."],
-	"dust": ["Poussière x%s", "Multiplie toute la poussière gagnée."],
-	"speed": ["Vitesse x%s", "Ouvre les œufs plus vite."],
-	"offline": ["Hors ligne x%s", "Multiplie les gains quand le jeu est fermé."],
-	"hatch_max": ["+%s œuf", "Ouvre un œuf de plus à la fois."],
-	"kept_pets": ["Garde %s pet", "Garde tes meilleurs pets normaux à chaque prestige et à chaque rebirth."],
-	"fusion": ["Fusion -%s pet", "Il faut un pet de moins pour une fusion."],
-	"critical": ["Critique +%s%%", "Plus de chance qu'un œuf donne son pet en double."],
-	"start_coins": ["Départ %s", "Chaque run commence avec ces Coins. Ton run actuel les reçoit aussi."]
+	"coins": ["Coins x%s", "Multiplies the Coins your team earns."],
+	"gems": ["Gems x%s", "Multiplies the Gems your team earns."],
+	"luck": ["Luck x%s", "Multiplies your luck."],
+	"secret_luck": ["Secrets x%s", "Multiplies your chance of getting a secret pet."],
+	"types": ["Type Luck x%s", "Multiplies your chance of getting each rare type."],
+	"dust": ["Dust x%s", "Multiplies all the dust you get."],
+	"speed": ["Speed x%s", "Hatches eggs faster."],
+	"offline": ["Offline x%s", "Multiplies what you earn while the game is closed."],
+	"hatch_max": ["+%s egg", "Hatches one more egg at a time.", "+%s eggs"],
+	"kept_pets": ["Keep %s pet", "Keeps your best normal pets at every prestige and every rebirth.", "Keep %s pets"],
+	"fusion": ["Fusion -%s pet", "A fusion needs one pet less.", "Fusion -%s pets"],
+	"critical": ["Critical +%s%%", "Eggs are more likely to give their pet twice."],
+	"start_coins": ["Start with %s", "Every run starts with these Coins. Your current run gets them too."]
 }
+
+# Ce qu'un rebirth donne pour toujours, sans rien à allumer : son nom et son explication. « %s » : sa valeur.
+const GIFTS = {
+	"hunt": ["Track a secret: pity x%s", "Choose a secret with the \"Track\" button on its egg: its pity builds up faster, so it drops more often."],
+	"team": ["+%s team slots", "Room for more pets in your team, on top of the Gem Tree slots."],
+	"offline": ["Offline earnings: %s%%", "What your team earns while the game is closed, before the Prestige Tree."],
+	"all_pets": ["Prestiges keep all your pets", "A prestige only takes your Coins now."]
+}
+
+# À la place de l'explication d'un node « Keep pets », une fois tous les pets gardés.
+const USELESS_KEPT_PETS = "No longer useful: your prestiges already keep all your pets."
 
 const COMFORTS = {
-	"auto_equip": ["Équipe automatique", "Équipe tes meilleurs pets en Coins après chaque ouverture."],
-	"auto_fuse": ["Fusion automatique", "Fusionne tes pets après chaque ouverture, sauf les secrets et ceux que tu as verrouillés."],
-	"auto_relics": ["Relics automatiques", "Améliore tes relics dès que tu as assez de poussière."],
-	"auto_prestige": ["Prestige automatique", "Fait un prestige tout seul quand le jeu est ouvert, puis continue l'auto-hatch."]
+	"auto_equip": ["Auto Equip", "Equips your best pets for Coins after every hatch."],
+	"auto_fuse": ["Auto Fuse", "Fuses your pets after every hatch, except secrets and the ones you locked."],
+	"auto_relics": ["Auto Relics", "Upgrades your relics as soon as you have enough dust. Endless relics go last: they leave the others the dust they need."],
+	"auto_prestige": ["Auto Prestige", "Prestiges on its own while the game is open, then carries on with the auto-hatch."]
 }
 
 
@@ -81,39 +103,60 @@ static func get_icon(id: String) -> Texture2D:
 
 # --- Gem Tree ---
 
-# 🔹 Écrit le bonus d'une amélioration à un niveau : « +3 œufs », « +75% ». Vide si elle ne donne pas de nombre.
+# 🔹 Écrit le bonus d'une amélioration à un niveau : « +3 eggs », « +75% ». Vide si elle ne donne pas de nombre.
 static func get_upgrade_bonus_text(upgrade_id: String, level: int) -> String:
 	var bonus = GameConfig.get_upgrade_bonus(upgrade_id, level)
 	if GameConfig.get_upgrade_bonus(upgrade_id, GameConfig.get_upgrade_max_level(upgrade_id)) == 0.0:
 		return ""
 	if UPGRADE_UNITS.has(upgrade_id):
-		return UPGRADE_UNITS[upgrade_id] % int(bonus)
-	return NumberFormat.format_bonus(bonus)
+		return Language.translate_plural(UPGRADE_UNITS[upgrade_id][0], UPGRADE_UNITS[upgrade_id][1], int(bonus)) % int(bonus)
+	return Language.translate(PER_PET) % NumberFormat.format_bonus(bonus) if upgrade_id == "collector" else NumberFormat.format_bonus(bonus)
 
-# 🔹 Écrit ce qui ouvre une amélioration : « Demande Hatch Max niveau 3 ». Vide si elle est déjà ouverte.
+# 🔹 Écrit ce qu'une amélioration achetée donne en ce moment, si cela dépend de ce que fait le joueur. Vide pour les autres.
+static func get_current_effect_text(upgrade_id: String) -> String:
+	if DataManager.get_upgrade_level(upgrade_id) == 0:
+		return ""
+	match upgrade_id:
+		"streak":
+			return Language.translate(STREAK_EFFECT) % [NumberFormat.format_exact(DataManager.streak), NumberFormat.format_bonus(DataManager.get_streak_bonus())]
+		"collector":
+			return Language.translate(COLLECTOR_EFFECT) % [DataManager.count_discoveries(), NumberFormat.format_bonus(DataManager.get_collector_bonus())]
+	return ""
+
+# 🔹 Écrit ce qui ouvre une amélioration : « Needs Hatch Max level 3 ». Vide si elle est déjà ouverte.
 static func get_requirement_text(upgrade_id: String) -> String:
 	if DataManager.is_upgrade_open(upgrade_id):
 		return ""
 	var requires = GameConfig.gem_upgrades[upgrade_id].requires
-	return "Demande %s niveau %d" % [GameConfig.gem_upgrades[requires.upgrade].name, requires.level]
+	return Language.translate("Needs %s level %d") % [Language.translate(GameConfig.gem_upgrades[requires.upgrade].name), requires.level]
 
 
 # --- Arbre de Prestige ---
 
-# 🔹 Écrit l'effet d'un node de prestige : « Coins x2 », « +1 œuf ».
+# 🔹 Écrit l'effet d'un node de prestige : « Coins x2 », « +1 egg ».
 static func get_effect_name(node: Dictionary) -> String:
 	if not EFFECTS.has(node.effect):
 		return HIDDEN_NAME
-	var text = EFFECTS[node.effect][0] % _format_value(node)
-	return text if node.value <= 1.0 or node.effect not in ["hatch_max", "kept_pets", "fusion"] else text + "s"
+	var texts = EFFECTS[node.effect]
+	var text = Language.translate(texts[0]) if texts.size() < 3 else Language.translate_plural(texts[0], texts[2], int(node.value))
+	return text % _format_value(node)
 
-# 🔹 Retourne l'explication d'un node de prestige.
+# 🔹 Retourne l'explication d'un node de prestige, à montrer telle quelle : Godot la traduit.
 static func get_effect_description(node: Dictionary) -> String:
+	if node.effect == "kept_pets" and DataManager.bonuses.get("keeps_all_pets", false):
+		return USELESS_KEPT_PETS
 	return EFFECTS[node.effect][1] if EFFECTS.has(node.effect) else ""
+
+# 🔹 Écrit un cadeau des rebirths : « Offline earnings: 40% ».
+static func get_gift_text(gift: Dictionary) -> String:
+	if not GIFTS.has(gift.effect):
+		return HIDDEN_NAME
+	var text = Language.translate(GIFTS[gift.effect][0])
+	return text % NumberFormat.format_gain(100.0 * gift.value if gift.effect == "offline" else gift.value) if "%s" in text else text
 
 # 🔹 Écrit des points : « 1 point », « 10K points ».
 static func format_points(points: int) -> String:
-	return "%s point%s" % [NumberFormat.format_short(points), "s" if points > 1 else ""]
+	return Language.translate_plural("%s point", "%s points", points) % NumberFormat.format_short(points)
 
 # 🔹 Écrit la valeur d'un node, sans zéro inutile.
 static func _format_value(node: Dictionary) -> String:

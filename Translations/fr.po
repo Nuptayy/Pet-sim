@@ -1,0 +1,1664 @@
+# Version française du jeu. msgid : le texte anglais, exactement comme dans les scènes, les scripts ou les réglages du serveur.
+# Le vocabulaire du jeu reste le même dans toutes les langues : pets, Coins, Gems, Luck, Index, Prestige, Rebirth, relics, nodes,
+# trades, et les noms des œufs, des pets, des types, des raretés, des relics et des titres.
+msgid ""
+msgstr ""
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+# --- Partout ---
+
+msgid "Close"
+msgstr "Fermer"
+
+msgid "Cancel"
+msgstr "Annuler"
+
+msgid "Back"
+msgstr "Retour"
+
+msgid "Quit"
+msgstr "Quitter"
+
+msgid "Quit the game"
+msgstr "Quitter le jeu"
+
+msgid "Loading..."
+msgstr "Chargement..."
+
+msgid "One moment..."
+msgstr "Un instant..."
+
+msgid "None"
+msgstr "Aucun"
+
+msgid "Buy"
+msgstr "Acheter"
+
+msgid "Bought"
+msgstr "Acheté"
+
+msgid "Claim"
+msgstr "Réclamer"
+
+msgid "Claimed"
+msgstr "Réclamé"
+
+msgid "Delete"
+msgstr "Supprimer"
+
+msgid "Save"
+msgstr "Enregistrer"
+
+msgid "Max level"
+msgstr "Niveau maximum"
+
+msgid "Level %d"
+msgstr "Niveau %d"
+
+msgid "Level %d / %d"
+msgstr "Niveau %d / %d"
+
+msgid "%s: %s"
+msgstr "%s : %s"
+
+msgid "%s point"
+msgid_plural "%s points"
+msgstr[0] "%s point"
+msgstr[1] "%s points"
+
+msgid "%s Permanent Luck"
+msgstr "%s de Luck permanente"
+
+msgid "1 in %s"
+msgstr "1 sur %s"
+
+msgid "%dh %02dm %02ds"
+msgstr "%d h %02d min %02d s"
+
+msgid "%dd %s"
+msgstr "%d j %s"
+
+msgid "{month} {day}, {year}"
+msgstr "le {day} {month} {year}"
+
+msgid "Jan"
+msgstr "janv."
+
+msgid "Feb"
+msgstr "févr."
+
+msgid "Mar"
+msgstr "mars"
+
+msgid "Apr"
+msgstr "avr."
+
+msgid "May"
+msgstr "mai"
+
+msgid "Jun"
+msgstr "juin"
+
+msgid "Jul"
+msgstr "juil."
+
+msgid "Aug"
+msgstr "août"
+
+msgid "Sep"
+msgstr "sept."
+
+msgid "Oct"
+msgstr "oct."
+
+msgid "Nov"
+msgstr "nov."
+
+msgid "Dec"
+msgstr "déc."
+
+# --- Lancement, connexion et mises à jour ---
+
+msgid "Connecting to the server..."
+msgstr "Connexion au serveur..."
+
+msgid "Downloading 3D models (%d/%d)..."
+msgstr "Téléchargement des modèles 3D (%d/%d)..."
+
+msgid "Loading your game..."
+msgstr "Chargement de ta partie..."
+
+msgid "The game is already open: check your taskbar.\nThis window is about to close."
+msgstr "Le jeu est déjà ouvert : regarde dans ta barre des tâches.\nCette fenêtre va se fermer."
+
+msgid "A new version of the game is out: you need to install it to keep playing.\nYour version: %s. New version: %s."
+msgstr "Une nouvelle version du jeu est sortie : il faut l'installer pour continuer.\nTa version : %s. Nouvelle version : %s."
+
+msgid "A new version of the game is out, but it couldn't be installed."
+msgstr "Une nouvelle version du jeu est sortie, mais elle n'a pas pu être installée."
+
+msgid "The server has a problem. Try again in a moment."
+msgstr "Le serveur a un problème. Réessaie dans un moment."
+
+msgid "Install the game on this PC?\nIt gets a shortcut on your desktop and updates itself."
+msgstr "Installer le jeu sur ce PC ?\nIl aura un raccourci sur ton bureau et se mettra à jour tout seul."
+
+msgid "Installing the game..."
+msgstr "Installation du jeu..."
+
+msgid "The game couldn't be installed. Check your free disk space, then try again."
+msgstr "Le jeu n'a pas pu être installé. Vérifie la place sur ton disque, puis réessaie."
+
+msgid "Updating the game to version %s..."
+msgstr "Mise à jour du jeu vers la version %s..."
+
+msgid "Restarting the game..."
+msgstr "Redémarrage du jeu..."
+
+msgid "The game is ready: close this window, then start it from your desktop."
+msgstr "Le jeu est prêt : ferme cette fenêtre, puis lance-le depuis ton bureau."
+
+msgid "Install"
+msgstr "Installer"
+
+msgid "Play without installing"
+msgstr "Jouer sans installer"
+
+msgid "Try again"
+msgstr "Réessayer"
+
+msgid "Download the new version"
+msgstr "Télécharger la nouvelle version"
+
+msgid "GitHub isn't responding. Check your connection, then try again."
+msgstr "GitHub ne répond pas. Vérifie ta connexion, puis réessaie."
+
+msgid "The new version isn't online yet. Try again in a few minutes."
+msgstr "La nouvelle version n'est pas encore en ligne. Réessaie dans quelques minutes."
+
+msgid "The downloaded file isn't valid: it wasn't installed."
+msgstr "Le fichier reçu n'est pas valide : il n'a pas été installé."
+
+msgid "Can't write to the game's folder. Check your free disk space, then try again."
+msgstr "Impossible d'écrire dans le dossier du jeu. Vérifie la place sur ton disque, puis réessaie."
+
+msgid "Can't reach the server.\nTrying again in %d s."
+msgstr "Serveur injoignable.\nNouvel essai dans %d s."
+
+msgid "Can't reach the server.\nTrying again..."
+msgstr "Serveur injoignable.\nNouvel essai en cours..."
+
+msgid "The server is taking a while to respond..."
+msgstr "Le serveur met du temps à répondre..."
+
+msgid "Try again now"
+msgstr "Réessayer maintenant"
+
+msgid "Update now"
+msgstr "Mettre à jour maintenant"
+
+msgid "A new version of the game is out!\nThe game restarts in %d s, then puts you back where you were."
+msgstr "Une nouvelle version du jeu est sortie !\nLe jeu redémarre dans %d s, puis te remet où tu en étais."
+
+msgid "A new version of the game is out!\nThe game stops in %d s so you can install it."
+msgstr "Une nouvelle version du jeu est sortie !\nLa partie s'arrête dans %d s pour que tu l'installes."
+
+msgid "Update complete: you're back where you left off."
+msgstr "Mise à jour terminée : tu reprends où tu en étais."
+
+# --- Compte ---
+
+msgid "Account"
+msgstr "Compte"
+
+msgid "Login"
+msgstr "Connexion"
+
+msgid "Log in"
+msgstr "Se connecter"
+
+msgid "Log out"
+msgstr "Se déconnecter"
+
+msgid "Logged in as %s"
+msgstr "Connecté : %s"
+
+msgid "Create an account"
+msgstr "Créer un compte"
+
+msgid "Create my account"
+msgstr "Créer mon compte"
+
+msgid "I already have an account"
+msgstr "J'ai déjà un compte"
+
+msgid "Username"
+msgstr "Pseudo"
+
+msgid "Every player will see your username."
+msgstr "Ton pseudo sera visible par tous les joueurs."
+
+msgid "Email address"
+msgstr "Adresse e-mail"
+
+msgid "Password"
+msgstr "Mot de passe"
+
+msgid "Password again"
+msgstr "Mot de passe, une deuxième fois"
+
+msgid "Current password"
+msgstr "Mot de passe actuel"
+
+msgid "New password"
+msgstr "Nouveau mot de passe"
+
+msgid "New password again"
+msgstr "Nouveau mot de passe, une deuxième fois"
+
+msgid "Change password"
+msgstr "Changer le mot de passe"
+
+msgid "Enter your username."
+msgstr "Écris ton pseudo."
+
+msgid "Enter your email address."
+msgstr "Écris ton adresse e-mail."
+
+msgid "Enter your password."
+msgstr "Écris ton mot de passe."
+
+msgid "The two passwords don't match."
+msgstr "Les deux mots de passe sont différents."
+
+msgid "If your username then shows as taken, try logging in."
+msgstr "Si le pseudo est ensuite déjà utilisé, essaie de te connecter."
+
+msgid "Enter your current password and the new one."
+msgstr "Écris ton mot de passe actuel et le nouveau."
+
+msgid "The two new passwords don't match."
+msgstr "Les deux nouveaux mots de passe sont différents."
+
+msgid "If you have to log in again, try the new password first."
+msgstr "S'il faut te reconnecter, essaie d'abord le nouveau mot de passe."
+
+msgid "Password changed. Your other devices have been logged out."
+msgstr "Mot de passe changé. Tes autres appareils sont déconnectés."
+
+msgid "Enter your password to delete your account."
+msgstr "Écris ton mot de passe pour supprimer ton compte."
+
+msgid "Delete my account"
+msgstr "Supprimer mon compte"
+
+msgid "Delete the account and all your progress"
+msgstr "Supprimer le compte et toute la partie"
+
+msgid "Your account, your pets and your progress will be deleted from the server.\nThis can't be undone."
+msgstr "Ton compte, tes pets et ta progression seront supprimés du serveur.\nCette action est définitive."
+
+msgid "Wrong username or password."
+msgstr "Pseudo ou mot de passe incorrect."
+
+msgid "Wrong password."
+msgstr "Mot de passe incorrect."
+
+msgid "This account is blocked."
+msgstr "Ce compte est bloqué."
+
+msgid "Your session has expired, log in again."
+msgstr "Ta connexion a expiré, reconnecte-toi."
+
+msgid "Invalid username: 3 to 20 characters, letters without accents, digits, _ or -."
+msgstr "Pseudo refusé : 3 à 20 caractères, lettres sans accent, chiffres, _ ou -."
+
+msgid "This email address isn't valid."
+msgstr "Cette adresse e-mail n'est pas valide."
+
+msgid "Invalid password: 8 to 128 characters."
+msgstr "Mot de passe refusé : 8 à 128 caractères."
+
+msgid "This password is too easy to guess, pick another one."
+msgstr "Mot de passe trop facile à deviner, choisis-en un autre."
+
+msgid "This username or email address is already taken."
+msgstr "Ce pseudo ou cette adresse e-mail est déjà utilisé."
+
+msgid "Sign-ups are closed for now."
+msgstr "Les inscriptions sont fermées pour le moment."
+
+msgid "Too many attempts."
+msgstr "Trop d'essais."
+
+msgid "Too many requests."
+msgstr "Trop de demandes."
+
+msgid "The server is busy."
+msgstr "Le serveur est occupé."
+
+msgid "The server isn't responding. Check your connection, then try again."
+msgstr "Le serveur ne répond pas. Vérifie ta connexion, puis réessaie."
+
+msgid "%s Try again in %d s."
+msgstr "%s Réessaie dans %d s."
+
+msgid "%s Try again in %d min."
+msgstr "%s Réessaie dans %d min."
+
+# --- Menu principal, pause et options ---
+
+msgid "Start game"
+msgstr "Jouer"
+
+msgid "Continue"
+msgstr "Reprendre"
+
+msgid "Stats"
+msgstr "Statistiques"
+
+msgid "Main menu"
+msgstr "Menu principal"
+
+msgid "Language"
+msgstr "Langue"
+
+msgid "Display"
+msgstr "Affichage"
+
+msgid "Windowed"
+msgstr "Fenêtré"
+
+msgid "Windowed (forced by the editor)"
+msgstr "Fenêtré (imposé par l'éditeur)"
+
+msgid "Borderless"
+msgstr "Fenêtré sans bordure"
+
+msgid "Fullscreen"
+msgstr "Plein écran"
+
+msgid "Graphics quality"
+msgstr "Qualité graphique"
+
+msgid "Low"
+msgstr "Basse"
+
+msgid "Medium"
+msgstr "Moyenne"
+
+msgid "High"
+msgstr "Haute"
+
+msgid "FPS limit"
+msgstr "Limite de FPS"
+
+msgid "Unlimited"
+msgstr "Illimité"
+
+msgid "Confirm before deleting"
+msgstr "Confirmer avant de supprimer"
+
+msgid "Private mode"
+msgstr "Mode privé"
+
+msgid "Other players can no longer open your profile or your index,\nand you no longer show up in the list of online players.\nYou still appear on the leaderboards."
+msgstr "Les autres joueurs ne peuvent plus ouvrir ton profil ni ton index,\net tu n'es plus dans la liste des joueurs connectés.\nTu restes visible dans les classements."
+
+msgid "Luck used"
+msgstr "Luck utilisée"
+
+msgid "How much of your luck bonuses is used to hatch eggs.\nWith a lot of luck, common pets disappear from the eggs:\nlower this setting to find them again."
+msgstr "Part de tes bonus de luck utilisée pour ouvrir les œufs.\nAvec beaucoup de luck, les pets communs disparaissent des œufs :\nbaisse ce réglage pour les retrouver."
+
+msgid "This setting also counts while the game is closed!\nEggs hatched offline use the luck chosen here:\nremember to raise it before you leave."
+msgstr "Ce réglage compte aussi quand le jeu est fermé !\nLes œufs ouverts hors ligne utilisent la luck choisie ici :\npense à la remonter avant de partir."
+
+# --- Écran des œufs ---
+
+msgid "(F) Inventory"
+msgstr "(F) Inventaire"
+
+msgid "Gem Tree"
+msgstr "Arbre de Gems"
+
+msgid "Prestige Tree"
+msgstr "Arbre de prestige"
+
+msgid "Workshop"
+msgstr "Atelier"
+
+msgid "Achievements"
+msgstr "Succès"
+
+msgid "Leaderboards"
+msgstr "Classements"
+
+msgid "Coins: %s"
+msgstr "Coins : %s"
+
+msgid "Gems: %s"
+msgstr "Gems : %s"
+
+msgid "Hatch %d (%s Coins)"
+msgstr "Ouvrir %d (%s Coins)"
+
+msgid "(T) Auto Hatch"
+msgstr "(T) Auto-hatch"
+
+msgid "Auto Delete"
+msgstr "Auto-suppression"
+
+msgid "Select"
+msgstr "Choisir"
+
+msgid "Selected"
+msgstr "Choisi"
+
+msgid "🌙 Set Offline"
+msgstr "🌙 Ouvrir hors ligne"
+
+msgid "Opens at rebirth %d"
+msgstr "S'ouvre au rebirth %d"
+
+msgid "Track %s"
+msgstr "Traquer %s"
+
+msgid "Tracking %s"
+msgstr "Traqué : %s"
+
+msgid "The secret you track drops more often: its pity builds up %sx faster, even while you're away.\nOne secret at a time. Switching never loses any pity."
+msgstr "Le secret que tu traques sort plus souvent : son pity monte %s fois plus vite, même pendant tes absences.\nUn seul secret à la fois. En changer ne fait jamais perdre de pity."
+
+msgid "Auto-delete for %s"
+msgstr "Auto-suppression : %s"
+
+msgid "Next point: %s Coins"
+msgstr "Prochain point : %s Coins"
+
+# --- Ouvertures ---
+
+msgid "LUCKY EGGS!\nLuck x%s"
+msgstr "ŒUFS CHANCEUX !\nLuck x%s"
+
+msgid "Streak: %s eggs\n%s luck"
+msgstr "Série : %s œufs\n%s de luck"
+
+msgid "Streak: %s eggs\n%s luck (max)"
+msgstr "Série : %s œufs\n%s de luck (max)"
+
+msgid "CRITICAL x%d"
+msgstr "CRITIQUE x%d"
+
+msgid "MEGA CRITICAL x%d"
+msgstr "MÉGA CRITIQUE x%d"
+
+msgid "Secret found: %s!"
+msgstr "Secret trouvé : %s !"
+
+msgid "Auto prestige: + %s"
+msgstr "Prestige automatique : + %s"
+
+msgid "Auto-hatch finished"
+msgstr "Auto-hatch terminé"
+
+msgid "Duration: %s"
+msgstr "Durée : %s"
+
+msgid "Eggs hatched: %s"
+msgstr "Œufs ouverts : %s"
+
+msgid "Prestiges: %d (+ %s)"
+msgstr "Prestiges : %d (+ %s)"
+
+msgid "Streak: %s eggs (%s luck)\nHatch again within %d min to keep it."
+msgstr "Série : %s œufs (%s de luck)\nReprends dans les %d min pour la garder."
+
+msgid "Dust earned:"
+msgstr "Poussière gagnée :"
+
+msgid "Best pets found:"
+msgstr "Meilleurs pets trouvés :"
+
+msgid "No pets kept."
+msgstr "Aucun pet gardé."
+
+msgid "Welcome back!"
+msgstr "Bon retour !"
+
+msgid "Time away: %s"
+msgstr "Durée de l'absence : %s"
+
+msgid "Rewards stop after %s."
+msgstr "Les gains s'arrêtent après %s."
+
+msgid "Coins earned: +%s"
+msgstr "Coins gagnés : +%s"
+
+msgid "Gems earned: +%s"
+msgstr "Gems gagnées : +%s"
+
+# --- Inventaire et équipe ---
+
+msgid "Inventory"
+msgstr "Inventaire"
+
+msgid "Fuse All"
+msgstr "Tout fusionner"
+
+msgid "Unequip All"
+msgstr "Tout déséquiper"
+
+msgid "Equip Best"
+msgstr "Meilleure équipe"
+
+msgid "Equips your best pets by %s"
+msgstr "Équipe tes meilleurs pets selon : %s"
+
+msgid "Teams"
+msgstr "Équipes"
+
+msgid "Save a team or load one"
+msgstr "Enregistrer une équipe ou en reprendre une"
+
+msgid "Mass Delete"
+msgstr "Suppression groupée"
+
+msgid "Sort by: %s"
+msgstr "Trier par : %s"
+
+msgid "Rarity"
+msgstr "Rareté"
+
+msgid "Coin Boost"
+msgstr "Bonus de Coins"
+
+msgid "Luck Boost"
+msgstr "Bonus de Luck"
+
+msgid "Gem Boost"
+msgstr "Bonus de Gems"
+
+msgid "Count"
+msgstr "Quantité"
+
+msgid "🔍 Search for a pet or a type..."
+msgstr "🔍 Rechercher un pet ou un type..."
+
+msgid "Selected pets: %d"
+msgstr "Pets choisis : %d"
+
+msgid "Delete (%d)"
+msgstr "Supprimer (%d)"
+
+msgid "Click to type the amount"
+msgstr "Clique pour écrire la quantité au clavier"
+
+msgid "Delete 1x %s?"
+msgstr "Supprimer 1x %s ?"
+
+msgid "Delete %d pet?"
+msgid_plural "Delete %d pets?"
+msgstr[0] "Supprimer %d pet ?"
+msgstr[1] "Supprimer %d pets ?"
+
+msgid "You will get %s."
+msgstr "Tu recevras %s."
+
+msgid "Equipped"
+msgstr "Équipé"
+
+msgid "Equip"
+msgstr "Équiper"
+
+msgid "Unequip"
+msgstr "Déséquiper"
+
+msgid "Lock"
+msgstr "Verrouiller"
+
+msgid "Unlock"
+msgstr "Déverrouiller"
+
+msgid "Delete (locked)"
+msgstr "Supprimer (verrouillé)"
+
+msgid "Fuse"
+msgstr "Fusionner"
+
+msgid "Fuse: %d/%d"
+msgstr "Fusionner : %d/%d"
+
+msgid "Fuse (locked)"
+msgstr "Fusionner (verrouillé)"
+
+msgid "Max Type"
+msgstr "Type maximum"
+
+msgid "A locked pet is never deleted (auto-delete included) or fused. The lock covers every copy of it, even the ones you get later."
+msgstr "Un pet verrouillé n'est ni supprimé (auto-suppression comprise), ni fusionné. Le verrou vaut pour toute la sorte, même les pets obtenus plus tard."
+
+msgid "Coins: +%s/s"
+msgstr "Coins : +%s/s"
+
+msgid "Luck: %s"
+msgstr "Luck : %s"
+
+msgid "Gems: +%s/s"
+msgstr "Gems : +%s/s"
+
+msgid "Power: %d%% of the best\nnormal pet in your team"
+msgstr "Force : %d%% du meilleur\npet normal de ton équipe"
+
+msgid "Show your previous copy"
+msgstr "Voir ton exemplaire d'avant"
+
+msgid "Show your next copy"
+msgstr "Voir ton exemplaire suivant"
+
+msgid "This pet is locked."
+msgstr "Ce pet est verrouillé."
+
+msgid "Secret pets can't be deleted."
+msgstr "Un pet secret ne se supprime pas."
+
+msgid "Fuse %d %s?\n%s will be gone forever.\nThe new pet gets a new number, under your name."
+msgstr "Fusionner %d %s ?\nLes %s disparaissent pour toujours.\nLe pet obtenu aura un nouveau numéro, à ton nom."
+
+msgid "#%s"
+msgstr "n° %s"
+
+msgid "%s to %s"
+msgstr "%s à %s"
+
+msgid "%s and %s"
+msgstr "%s et %s"
+
+msgid "Discovered by %s"
+msgstr "Découvert par %s"
+
+msgid "a player who left"
+msgstr "un joueur parti"
+
+msgid "NEW"
+msgstr "NOUVEAU"
+
+msgid "EQUIPPED"
+msgstr "ÉQUIPÉ"
+
+msgid "Your saved teams"
+msgstr "Tes équipes enregistrées"
+
+msgid "Team %d"
+msgstr "Équipe %d"
+
+msgid "Empty"
+msgstr "Vide"
+
+msgid "Locked"
+msgstr "Verrouillée"
+
+msgid "Save your current team here"
+msgstr "Enregistre ton équipe actuelle ici"
+
+msgid "Buy: %s Gems"
+msgstr "Acheter : %s Gems"
+
+msgid "No longer in your inventory"
+msgstr "Plus dans ton inventaire"
+
+msgid "Replace team %d with your current team?"
+msgstr "Remplacer l'équipe %d par ton équipe actuelle ?"
+
+# --- Messages courts ---
+
+msgid "Inventory full!"
+msgstr "Inventaire plein !"
+
+msgid "Not enough Coins!"
+msgstr "Pas assez de Coins !"
+
+msgid "Not enough Gems!"
+msgstr "Pas assez de Gems !"
+
+msgid "Not enough dust!"
+msgstr "Pas assez de poussière !"
+
+msgid "Not enough prestige points!"
+msgstr "Pas assez de points de prestige !"
+
+msgid "No points to earn yet."
+msgstr "Pas encore de point à gagner."
+
+msgid "Team full!"
+msgstr "Équipe pleine !"
+
+msgid "Your team is locked while eggs are hatching."
+msgstr "Ton équipe est bloquée pendant une ouverture."
+
+msgid "No pets to equip."
+msgstr "Aucun pet à équiper."
+
+msgid "Your team is empty."
+msgstr "Ton équipe est vide."
+
+msgid "Keep a slot for a normal pet: your secrets need one."
+msgstr "Garde une place pour un pet normal : tes secrets en ont besoin."
+
+msgid "Pets missing from your inventory: %d"
+msgstr "Pets qui manquent dans ton inventaire : %d"
+
+msgid "Nothing to fuse."
+msgstr "Rien à fusionner."
+
+msgid "Lucky fusion: %s!"
+msgstr "Fusion chanceuse : %s !"
+
+msgid "Lucky fusions: %d out of %d!"
+msgstr "Fusions chanceuses : %d sur %d !"
+
+msgid "This egg is no longer for sale."
+msgstr "Cet œuf n'est plus en vente."
+
+msgid "This egg opens with a rebirth."
+msgstr "Cet œuf s'ouvre avec un rebirth."
+
+msgid "Server error, try again later."
+msgstr "Erreur du serveur, réessaie plus tard."
+
+msgid "Achievement complete: %s!"
+msgstr "Succès terminé : %s !"
+
+msgid "%d achievements complete!"
+msgstr "%d succès terminés !"
+
+# --- Index ---
+
+msgid "Pet Index"
+msgstr "Index des pets"
+
+msgid "%s's Index"
+msgstr "Index de %s"
+
+msgid "Finished eggs: %d / %d   (%s: %d / %d)"
+msgstr "Œufs finis : %d / %d   (%s : %d / %d)"
+
+msgid "Reward: %s"
+msgstr "Récompense : %s"
+
+msgid "No reward yet"
+msgstr "Pas encore de récompense"
+
+msgid "Finished"
+msgstr "Fini"
+
+msgid "Incomplete"
+msgstr "À compléter"
+
+msgid "Secret pets not required"
+msgstr "Pets secrets non requis"
+
+# --- Gem Tree ---
+
+msgid "Double-click a node to buy it."
+msgstr "Double-clique sur un node pour l'acheter."
+
+msgid "Upgrade: %s Gems"
+msgstr "Améliorer : %s Gems"
+
+msgid "Needs %s level %d"
+msgstr "Demande %s niveau %d"
+
+msgid "Buy the nodes before this one to find out what it is."
+msgstr "Achète les nodes d'avant pour savoir ce que c'est."
+
+msgid "+%s egg"
+msgid_plural "+%s eggs"
+msgstr[0] "+%s œuf"
+msgstr[1] "+%s œufs"
+
+msgid "+%s slot"
+msgid_plural "+%s slots"
+msgstr[0] "+%s place"
+msgstr[1] "+%s places"
+
+msgid "+%s team"
+msgid_plural "+%s teams"
+msgstr[0] "+%s équipe"
+msgstr[1] "+%s équipes"
+
+msgid "Your streak: %s eggs, %s luck"
+msgstr "Ta série : %s œufs, %s de luck"
+
+msgid "Pets found: %d, %s Coins"
+msgstr "Pets trouvés : %d, %s de Coins"
+
+msgid "%s per pet"
+msgstr "%s par pet"
+
+msgid "Hatch Max"
+msgstr "Œufs à la fois"
+
+msgid "Hatch one more egg at a time."
+msgstr "Ouvre un œuf de plus à la fois."
+
+msgid "Hatch Speed"
+msgstr "Vitesse d'ouverture"
+
+msgid "Hatch eggs 25% faster."
+msgstr "Ouvre les œufs 25 % plus vite."
+
+msgid "Critical Hatch"
+msgstr "Œuf critique"
+
+msgid "1% more chance that an egg gives its pet twice."
+msgstr "1 % de chance en plus qu'un œuf donne son pet en double."
+
+msgid "5% more chance of getting each rare type."
+msgstr "5 % de chance en plus d'avoir chaque type rare."
+
+msgid "Permanent Luck"
+msgstr "Luck permanente"
+
+msgid "More and more luck with every level."
+msgstr "De plus en plus de luck à chaque niveau."
+
+msgid "10% more chance of getting a secret pet."
+msgstr "10 % de chance en plus d'avoir un pet secret."
+
+msgid "Team Slots"
+msgstr "Places d'équipe"
+
+msgid "One more slot in your team."
+msgstr "Une place de plus dans ton équipe."
+
+msgid "Coin Multiplier"
+msgstr "Bonus de Coins"
+
+msgid "50% more Coins."
+msgstr "50 % de Coins en plus."
+
+msgid "10% more Gems."
+msgstr "10 % de Gems en plus."
+
+msgid "Dust Boost"
+msgstr "Bonus de poussière"
+
+msgid "10% more dust."
+msgstr "10 % de poussière en plus."
+
+msgid "500 more slots in your inventory."
+msgstr "500 places de plus dans ton inventaire."
+
+msgid "Saved Teams"
+msgstr "Équipes gardées"
+
+msgid "One more saved team."
+msgstr "Une équipe enregistrée de plus."
+
+msgid "Offline Hatch"
+msgstr "Œufs hors ligne"
+
+msgid "Earn Coins and hatch eggs while the game is closed."
+msgstr "Gagne des Coins et ouvre des œufs quand le jeu est fermé."
+
+msgid "Offline Time"
+msgstr "Temps hors ligne"
+
+msgid "12 more hours paid while the game is closed."
+msgstr "12 h de plus payées quand le jeu est fermé."
+
+msgid "Streak"
+msgstr "Série"
+
+msgid "The more eggs you hatch in a row, the more luck you get, up to 100K eggs. A break of more than 10 min resets your streak."
+msgstr "Plus tu ouvres d'œufs d'affilée, plus tu as de luck, jusqu'à 100K œufs. Une pause de plus de 10 min remet ta série à zéro."
+
+msgid "Lucky Eggs"
+msgstr "Œufs chanceux"
+
+msgid "A chance that a hatch is lucky: all of its eggs get x10 luck."
+msgstr "Une chance qu'une ouverture soit chanceuse : tous ses œufs ont une luck x10."
+
+msgid "Mega Critical"
+msgstr "Méga critique"
+
+msgid "A chance that a critical egg gives its pet 5 times instead of 2."
+msgstr "Une chance qu'un œuf critique donne 5 fois son pet, au lieu de 2."
+
+msgid "Lucky Fusion"
+msgstr "Fusion chanceuse"
+
+msgid "A chance that a fusion skips a type: the pet you get is two types higher instead of one."
+msgstr "Une chance qu'une fusion saute un type : le pet obtenu monte de deux types au lieu d'un."
+
+msgid "Collector"
+msgstr "Collectionneur"
+
+msgid "More Coins for every pet found in your index, type by type."
+msgstr "Des Coins en plus pour chaque pet trouvé dans ton index, type par type."
+
+# --- Prestige et rebirth ---
+
+msgid "You lose"
+msgstr "Tu perds"
+
+msgid "Your Coins"
+msgstr "Tes Coins"
+
+msgid "Your pets, turned into dust"
+msgstr "Tes pets, transformés en poussière"
+
+msgid "Your pets, turned into dust, except the best one"
+msgstr "Tes pets, transformés en poussière, sauf le meilleur"
+
+msgid "Your pets, turned into dust, except the best %d"
+msgstr "Tes pets, transformés en poussière, sauf les %d meilleurs"
+
+msgid "You keep"
+msgstr "Tu gardes"
+
+msgid "All your pets"
+msgstr "Tous tes pets"
+
+msgid "Your secret pets"
+msgstr "Tes pets secrets"
+
+msgid "Your Gems and your Gem Tree\nYour dust and your relics\nYour index and your achievements"
+msgstr "Tes Gems et ton arbre de Gems\nTa poussière et tes relics\nTon index et tes succès"
+
+msgid "Your Prestige Tree"
+msgstr "Ton arbre de prestige"
+
+msgid "You start over with %s Coins."
+msgstr "Tu recommences avec %s Coins."
+
+msgid "Next point at %s Coins earned since your last rebirth (you're at %s)"
+msgstr "Prochain point à %s Coins gagnés depuis ton dernier rebirth (tu en es à %s)"
+
+msgid "Prestige: + %s!"
+msgstr "Prestige : + %s !"
+
+msgid "Spend your points in the Prestige Tree, at the top right of the Gem Tree."
+msgstr "Dépense tes points dans l'arbre de prestige, en haut à droite de l'arbre de Gems."
+
+msgid "Double-click a node to buy it: it's yours until your next rebirth. Tip: get the Coins nodes on every floor, they speed you up the most."
+msgstr "Double-clique sur un node pour l'acheter : tu le gardes jusqu'au prochain rebirth. Conseil : prends les nodes de Coins de chaque étage, ce sont eux qui font avancer le plus vite."
+
+msgid "Rebirths: %d / %d"
+msgstr "Rebirths : %d / %d"
+
+msgid "Gate %d: %s"
+msgstr "Mur %d : %s"
+
+msgid "Gate of floor %d: it opens %d nodes"
+msgstr "Mur de l'étage %d : il ouvre %d nodes"
+
+msgid "Buy the first node first, at the very bottom"
+msgstr "Achète d'abord le premier node, tout en bas"
+
+msgid "You need %d nodes on floor %d (you have %d)"
+msgstr "Il faut %d nodes à l'étage %d (tu en as %d)"
+
+msgid "Multiplies the Coins your team earns."
+msgstr "Multiplie les Coins gagnés par ton équipe."
+
+msgid "Multiplies the Gems your team earns."
+msgstr "Multiplie les Gems gagnées par ton équipe."
+
+msgid "Multiplies your luck."
+msgstr "Multiplie ta luck."
+
+msgid "Multiplies your chance of getting a secret pet."
+msgstr "Multiplie ta chance d'avoir un pet secret."
+
+msgid "Multiplies your chance of getting each rare type."
+msgstr "Multiplie ta chance d'avoir chaque type rare."
+
+msgid "Dust x%s"
+msgstr "Poussière x%s"
+
+msgid "Multiplies all the dust you get."
+msgstr "Multiplie toute la poussière gagnée."
+
+msgid "Speed x%s"
+msgstr "Vitesse x%s"
+
+msgid "Hatches eggs faster."
+msgstr "Ouvre les œufs plus vite."
+
+msgid "Offline x%s"
+msgstr "Hors ligne x%s"
+
+msgid "Multiplies what you earn while the game is closed."
+msgstr "Multiplie les gains quand le jeu est fermé."
+
+msgid "Hatches one more egg at a time."
+msgstr "Ouvre un œuf de plus à la fois."
+
+msgid "Keep %s pet"
+msgid_plural "Keep %s pets"
+msgstr[0] "Garde %s pet"
+msgstr[1] "Garde %s pets"
+
+msgid "Keeps your best normal pets at every prestige and every rebirth."
+msgstr "Garde tes meilleurs pets normaux à chaque prestige et à chaque rebirth."
+
+msgid "No longer useful: your prestiges already keep all your pets."
+msgstr "Ne sert plus : tes prestiges gardent déjà tous tes pets."
+
+msgid "Fusion -%s pet"
+msgid_plural "Fusion -%s pets"
+msgstr[0] "Fusion -%s pet"
+msgstr[1] "Fusion -%s pets"
+
+msgid "A fusion needs one pet less."
+msgstr "Il faut un pet de moins pour une fusion."
+
+msgid "Critical +%s%%"
+msgstr "Critique +%s%%"
+
+msgid "Eggs are more likely to give their pet twice."
+msgstr "Plus de chance qu'un œuf donne son pet en double."
+
+msgid "Start with %s"
+msgstr "Départ avec %s"
+
+msgid "Every run starts with these Coins. Your current run gets them too."
+msgstr "Chaque partie commence avec ces Coins. Ta partie en cours les reçoit aussi."
+
+msgid "Resets your Prestige Tree, points, Coins and normal pets. In return:"
+msgstr "Remet à zéro l'arbre de prestige, les points, les Coins et les pets normaux. En échange :"
+
+msgid "Your Prestige Tree, your points, your Coins and your normal pets start over from zero.\nEverything else stays. Do the rebirth?"
+msgstr "Ton arbre de prestige, tes points, tes Coins et tes pets normaux repartent de zéro.\nLe reste ne bouge pas. Faire le rebirth ?"
+
+msgid "Rebirth %d!\n%s"
+msgstr "Rebirth %d !\n%s"
+
+msgid "Coins x%s forever"
+msgstr "Coins x%s pour toujours"
+
+msgid "Secrets x%s forever"
+msgstr "Secrets x%s pour toujours"
+
+msgid "Floor %d of the tree"
+msgstr "Étage %d de l'arbre"
+
+msgid "Rebirth perks, kept forever"
+msgstr "Bonus de rebirth, gardés pour toujours"
+
+msgid "Auto Equip"
+msgstr "Équipe automatique"
+
+msgid "Equips your best pets for Coins after every hatch."
+msgstr "Équipe tes meilleurs pets en Coins après chaque ouverture."
+
+msgid "Auto Fuse"
+msgstr "Fusion automatique"
+
+msgid "Fuses your pets after every hatch, except secrets and the ones you locked."
+msgstr "Fusionne tes pets après chaque ouverture, sauf les secrets et ceux que tu as verrouillés."
+
+msgid "Auto Relics"
+msgstr "Relics automatiques"
+
+msgid "Upgrades your relics as soon as you have enough dust. Endless relics go last: they leave the others the dust they need."
+msgstr "Améliore tes relics dès que tu as assez de poussière. Les relics sans fin passent en dernier : elles laissent aux autres la poussière dont elles ont besoin."
+
+msgid "Auto Prestige"
+msgstr "Prestige automatique"
+
+msgid "Prestiges on its own while the game is open, then carries on with the auto-hatch."
+msgstr "Fait un prestige tout seul quand le jeu est ouvert, puis continue l'auto-hatch."
+
+msgid "From %s points"
+msgstr "Dès %s de points"
+
+msgid "With +50%, if your prestiges already gave you 100 points since your last rebirth, the next one starts as soon as it gives 50."
+msgstr "Avec +50%, si tes prestiges t'ont déjà donné 100 points depuis ton dernier rebirth, le prochain part dès qu'il en donne 50."
+
+msgid "Track a secret: pity x%s"
+msgstr "Traquer un secret : pity x%s"
+
+msgid "Choose a secret with the \"Track\" button on its egg: its pity builds up faster, so it drops more often."
+msgstr "Choisis un secret avec le bouton « Traquer » de son œuf : son pity monte plus vite, donc il sort plus souvent."
+
+msgid "+%s team slots"
+msgstr "+%s places d'équipe"
+
+msgid "Room for more pets in your team, on top of the Gem Tree slots."
+msgstr "Plus de pets dans ton équipe, en plus des places du Gem Tree."
+
+msgid "Offline earnings: %s%%"
+msgstr "Gains hors ligne : %s%%"
+
+msgid "What your team earns while the game is closed, before the Prestige Tree."
+msgstr "Ce que ton équipe rapporte quand le jeu est fermé, avant l'arbre de prestige."
+
+msgid "Prestiges keep all your pets"
+msgstr "Tes prestiges gardent tous tes pets"
+
+msgid "A prestige only takes your Coins now."
+msgstr "Un prestige ne te prend plus que tes Coins."
+
+# --- Atelier ---
+
+msgid "Every egg you hatch gives %d Classic Dust. A deleted pet gives dust of its type: the rarer the pet, the more you get."
+msgstr "Chaque œuf ouvert donne %d Classic Dust. Un pet supprimé donne de la poussière de son type : plus il est rare, plus il en donne."
+
+msgid "Endless relics: each level costs a little more than the one before"
+msgstr "Relics sans fin : chaque niveau coûte un peu plus cher que le précédent"
+
+msgid "Not crafted yet"
+msgstr "Pas encore fabriquée"
+
+msgid "Next level: %s"
+msgstr "Niveau suivant : %s"
+
+msgid "You have %s"
+msgstr "Tu en as %s"
+
+msgid "Craft"
+msgstr "Fabriquer"
+
+msgid "Upgrade"
+msgstr "Améliorer"
+
+msgid "Evolve"
+msgstr "Évoluer"
+
+msgid "Buys every level your dust can pay for, all at once."
+msgstr "Achète d'un coup tous les niveaux que ta poussière peut payer."
+
+msgid "Dust"
+msgstr "Poussière"
+
+msgid "Relic crafted: %s!"
+msgstr "Relic fabriquée : %s !"
+
+msgid "%s is now %s!"
+msgstr "%s devient %s !"
+
+msgid "Increases the Coins your team earns."
+msgstr "Augmente les Coins gagnés par ton équipe."
+
+msgid "Increases all the dust you get."
+msgstr "Augmente toute la poussière gagnée."
+
+msgid "Increases the Gems your team earns."
+msgstr "Augmente les Gems gagnées par ton équipe."
+
+msgid "Increases your chance of getting each rare type."
+msgstr "Augmente ta chance d'avoir chaque type rare."
+
+msgid "Increases your luck."
+msgstr "Augmente ta luck."
+
+msgid "Increases your chance of getting a secret pet."
+msgstr "Augmente ta chance d'avoir un pet secret."
+
+# --- Succès ---
+
+msgid "Title shown:"
+msgstr "Titre affiché :"
+
+msgid "Claim all"
+msgstr "Tout réclamer"
+
+msgid "Feats"
+msgstr "Exploits"
+
+msgid "Tiers: %d / %d"
+msgstr "Paliers : %d / %d"
+
+msgid "Title: %s"
+msgstr "Titre : %s"
+
+msgid "%d titles"
+msgstr "%d titres"
+
+msgid "Hatching"
+msgstr "Éclosions"
+
+msgid "Hatch {goal} eggs"
+msgstr "Ouvre {goal} œufs"
+
+msgid "Earn {goal} Coins in total"
+msgstr "Gagne {goal} Coins en tout"
+
+msgid "Jewelry"
+msgstr "Joaillerie"
+
+msgid "Earn {goal} Gems in total"
+msgstr "Gagne {goal} Gems en tout"
+
+msgid "Discover {goal} pets in the index, counting every type"
+msgstr "Découvre {goal} pets dans l'index, tous types compris"
+
+msgid "Make {goal} fusions"
+msgstr "Fais {goal} fusions"
+
+msgid "Critical Hits"
+msgstr "Coups critiques"
+
+msgid "Get {goal} critical hatches"
+msgstr "Obtiens {goal} œufs critiques"
+
+msgid "Rare Finds"
+msgstr "Trouvailles rares"
+
+msgid "Get a pet with a 1 in {goal} chance, or rarer"
+msgstr "Obtiens un pet à 1 chance sur {goal}, ou plus rare"
+
+msgid "Time Played"
+msgstr "Temps de jeu"
+
+msgid "Play for {goal}"
+msgstr "Joue pendant {goal}"
+
+msgid "Upgrades"
+msgstr "Améliorations"
+
+msgid "Buy {goal} levels in the Gem Tree"
+msgstr "Achète {goal} niveaux dans l'arbre de Gems"
+
+msgid "Bug in the Egg"
+msgstr "Bug dans l'œuf"
+
+msgid "Get a Glitch pet, or rarer"
+msgstr "Obtiens un pet Glitch, ou plus rare"
+
+msgid "First Contact"
+msgstr "Premier contact"
+
+msgid "Get a Cosmic pet"
+msgstr "Obtiens un pet Cosmic"
+
+msgid "True Colors"
+msgstr "Haut en couleur"
+
+msgid "Equip {goal} Rainbow pets, or rarer"
+msgstr "Équipe {goal} pets Rainbow, ou plus rares"
+
+msgid "The Secret Is Out"
+msgstr "Secret percé"
+
+msgid "Get a secret pet"
+msgstr "Obtiens un pet secret"
+
+msgid "No More Secrets"
+msgstr "Plus aucun secret"
+
+msgid "Get {goal} different secret pets"
+msgstr "Obtiens {goal} pets secrets différents"
+
+msgid "Equip {goal} Cosmic pets"
+msgstr "Équipe {goal} pets Cosmic"
+
+# --- Classements et profils ---
+
+msgid "A player's username"
+msgstr "Pseudo d'un joueur"
+
+msgid "View profile"
+msgstr "Voir le profil"
+
+msgid "My profile"
+msgstr "Mon profil"
+
+msgid "Online players"
+msgstr "Joueurs connectés"
+
+msgid "Players who have the game open right now"
+msgstr "Les joueurs qui ont le jeu ouvert en ce moment"
+
+msgid "Couldn't load this list, try again later."
+msgstr "Impossible de charger cette liste, réessaie plus tard."
+
+msgid "You're not on this leaderboard yet."
+msgstr "Tu n'es pas encore dans ce classement."
+
+msgid "Your rank: #%d of %s"
+msgstr "Ta place : #%d sur %s"
+
+msgid "Ranked players: %s"
+msgstr "Joueurs classés : %s"
+
+msgid "Resets in %s"
+msgstr "Remise à zéro dans %s"
+
+msgid "Online players: %d"
+msgstr "Joueurs connectés : %d"
+
+msgid "(%d in private mode)"
+msgstr "(dont %d en mode privé)"
+
+msgid "No player has this username."
+msgstr "Aucun joueur ne porte ce pseudo."
+
+msgid "This player is in private mode."
+msgstr "Ce joueur est en mode privé."
+
+msgid "Couldn't open this profile, try again later."
+msgstr "Impossible d'ouvrir ce profil, réessaie plus tard."
+
+msgid "Eggs hatched"
+msgstr "Œufs ouverts"
+
+msgid "Eggs hatched since the beginning, even while away"
+msgstr "Œufs ouverts depuis le début, absences comprises"
+
+msgid "Eggs (weekly)"
+msgstr "Œufs (hebdomadaire)"
+
+msgid "Eggs hatched this week, from Monday 0:00 to Sunday 23:59 (Paris time)"
+msgstr "Œufs ouverts cette semaine, du lundi 0 h au dimanche 23 h 59 (heure de Paris)"
+
+msgid "Rarest pet"
+msgstr "Pet le plus rare"
+
+msgid "The rarest pet ever obtained. If tied, whoever got it first"
+msgstr "Le pet le plus rare jamais obtenu ; à égalité, le premier à l'avoir eu"
+
+msgid "Secret pets"
+msgstr "Pets secrets"
+
+msgid "Secret pets hatched from an egg, all types combined"
+msgstr "Pets secrets sortis d'un œuf, tous types confondus"
+
+msgid "Coins earned since the beginning"
+msgstr "Coins gagnés depuis le début"
+
+msgid "Coins per second"
+msgstr "Coins par seconde"
+
+msgid "The best team: most Coins earned per second, records are kept"
+msgstr "La meilleure équipe : le plus de Coins gagnés par seconde, record gardé"
+
+msgid "Gems owned right now"
+msgstr "Gems possédées en ce moment"
+
+msgid "Time played"
+msgstr "Temps de jeu"
+
+msgid "Time spent with the game open"
+msgstr "Temps passé avec le jeu ouvert"
+
+msgid "Pets discovered, every type counts. If tied, whoever got there first"
+msgstr "Pets découverts, chaque type compte ; à égalité, le premier à y être arrivé"
+
+msgid "Achievement tiers completed. If tied, whoever got there first"
+msgstr "Paliers de succès terminés ; à égalité, le premier à y être arrivé"
+
+msgid "Fusions made since the beginning"
+msgstr "Fusions faites depuis le début"
+
+msgid "Online"
+msgstr "En ligne"
+
+msgid "Private mode: nobody else can open this page."
+msgstr "Mode privé : personne d'autre ne peut ouvrir cette page."
+
+msgid "Total luck:"
+msgstr "Luck totale :"
+
+msgid "Coins:"
+msgstr "Coins :"
+
+msgid "Coins per second:"
+msgstr "Coins par seconde :"
+
+msgid "Gems:"
+msgstr "Gems :"
+
+msgid "Eggs hatched:"
+msgstr "Œufs ouverts :"
+
+msgid "Time played:"
+msgstr "Temps de jeu :"
+
+msgid "Rarest pet:"
+msgstr "Pet le plus rare :"
+
+msgid "Index:"
+msgstr "Index :"
+
+msgid "%.2f%%, finished eggs: %d / %d"
+msgstr "%.2f%%, œufs finis : %d / %d"
+
+msgid "Team (%d / %d)"
+msgstr "Équipe (%d / %d)"
+
+msgid "View index"
+msgstr "Voir l'index"
+
+# --- Statistiques ---
+
+msgid "Title:"
+msgstr "Titre :"
+
+msgid "Eggs hatched in a row:"
+msgstr "Œufs ouverts d'affilée :"
+
+msgid "Current luck:"
+msgstr "Luck actuelle :"
+
+msgid "(set to %d%%)"
+msgstr "(réglée à %d%%)"
+
+msgid "Secret luck:"
+msgstr "Luck des secrets :"
+
+msgid "Hatch speed:"
+msgstr "Vitesse d'ouverture :"
+
+msgid "Critical hatch chance:"
+msgstr "Chance d'œuf critique :"
+
+msgid "Coins earned:"
+msgstr "Coins gagnés :"
+
+msgid "Gems earned:"
+msgstr "Gems gagnées :"
+
+msgid "Gems per second:"
+msgstr "Gems par seconde :"
+
+msgid "Prestiges:"
+msgstr "Prestiges :"
+
+msgid "Rebirths:"
+msgstr "Rebirths :"
+
+msgid "Index completed:"
+msgstr "Index complété :"
+
+msgid "Finished eggs:"
+msgstr "Œufs finis :"
+
+# --- Trades ---
+
+msgid "History"
+msgstr "Historique"
+
+msgid "Invite to trade"
+msgstr "Proposer un trade"
+
+msgid "Cancel invite"
+msgstr "Retirer l'invitation"
+
+msgid "Invite sent to %s."
+msgstr "Invitation envoyée à %s."
+
+msgid "%s has %d s left to answer your invite."
+msgstr "%s a encore %d s pour répondre à ton invitation."
+
+msgid "No other player is online right now."
+msgstr "Aucun autre joueur connecté pour l'instant."
+
+msgid "Players in private mode aren't listed."
+msgstr "Les joueurs en mode privé ne sont pas dans la liste."
+
+msgid "All your trades, newest first"
+msgstr "Tous tes trades, du plus récent au plus ancien"
+
+msgid "You haven't made any trades yet."
+msgstr "Tu n'as encore fait aucun trade."
+
+msgid "Show older trades"
+msgstr "Voir les trades d'avant"
+
+msgid "With %s, %s"
+msgstr "Avec %s, %s"
+
+msgid "You gave"
+msgstr "Tu as donné"
+
+msgid "You got"
+msgstr "Tu as reçu"
+
+msgid "%s: nothing"
+msgstr "%s : rien"
+
+msgid "%s wants to trade with you"
+msgstr "%s te propose un trade"
+
+msgid "(%d more after this one)"
+msgstr "(encore %d ensuite)"
+
+msgid "Accept"
+msgstr "Accepter"
+
+msgid "Decline (%d)"
+msgstr "Refuser (%d)"
+
+msgid "Trade with %s"
+msgstr "Trade avec %s"
+
+msgid "Your inventory"
+msgstr "Ton inventaire"
+
+msgid "Search for a name, a type or a rarity"
+msgstr "Chercher un nom, un type ou une rareté"
+
+msgid "Click a pet to give it, click it again to take it back.\nLocked pets can't be given."
+msgstr "Un clic donne le pet, un deuxième clic l'enlève.\nUn pet verrouillé ne se donne pas."
+
+msgid "You give"
+msgstr "Tu donnes"
+
+msgid "You give (%d)"
+msgstr "Tu donnes (%d)"
+
+msgid "%s gives"
+msgstr "%s donne"
+
+msgid "Equipped: if you give it, it leaves your team."
+msgstr "Équipé : si tu le donnes, il quitte ton équipe."
+
+msgid "Power: %d%% of the best normal pet in the team"
+msgstr "Force : %d%% du meilleur pet normal de l'équipe"
+
+msgid "%s, discovered by %s"
+msgstr "%s, découvert par %s"
+
+msgid "At most %d pets per trade."
+msgstr "%d pets au plus dans un trade."
+
+msgid "Pick your pets, then both of you confirm. You still get 5 seconds to change your mind."
+msgstr "Choisissez vos pets, puis validez tous les deux. Vous aurez encore 5 secondes pour changer d'avis."
+
+msgid "%s changed their offer: take a good look before you confirm."
+msgstr "%s a changé sa proposition : regarde-la bien avant de valider."
+
+msgid "Trade accepted! Changing a pet or cancelling a confirmation stops everything."
+msgstr "Trade accepté ! Changer un pet ou annuler sa validation arrête tout."
+
+msgid "Your connection isn't responding: nothing will be traded until it's back."
+msgstr "Ta connexion ne répond plus : rien ne sera échangé tant qu'elle n'est pas revenue."
+
+msgid "Confirm"
+msgstr "Valider"
+
+msgid "You confirmed"
+msgstr "Tu as validé"
+
+msgid "%s (click to cancel)"
+msgstr "%s (clique pour annuler)"
+
+msgid "%s confirmed"
+msgstr "%s a validé"
+
+msgid "%s hasn't confirmed yet"
+msgstr "%s n'a pas encore validé"
+
+msgid "Trading in %d s"
+msgstr "Échange dans %d s"
+
+msgid "Trading..."
+msgstr "Échange..."
+
+msgid "Leave the trade"
+msgstr "Quitter le trade"
+
+msgid "Leave the trade with %s?\nNobody loses any pets."
+msgstr "Quitter le trade avec %s ?\nPersonne ne perd de pet."
+
+msgid "This player doesn't exist."
+msgstr "Ce joueur n'existe pas."
+
+msgid "This player is no longer online."
+msgstr "Ce joueur n'est plus connecté."
+
+msgid "This player is already trading."
+msgstr "Ce joueur est déjà en trade."
+
+msgid "This player just declined: wait a bit."
+msgstr "Ce joueur vient de refuser : attends un peu."
+
+msgid "This invite is no longer valid."
+msgstr "Cette invitation n'est plus valable."
+
+msgid "The offer just changed: check it before you confirm."
+msgstr "La proposition vient de changer : regarde-la avant de valider."
+
+msgid "One of these pets is no longer available."
+msgstr "Un de ces pets n'est plus disponible."
+
+msgid "Not enough room in your inventory for this trade!"
+msgstr "Pas assez de place dans ton inventaire pour ce trade !"
+
+msgid "Trade with %s complete!"
+msgstr "Trade terminé avec %s !"
+
+msgid "%s left the trade."
+msgstr "%s a quitté le trade."
+
+msgid "%s lost their connection: the trade is cancelled."
+msgstr "%s a perdu la connexion : le trade est annulé."
+
+msgid "The connection with %s dropped: you both need to confirm again."
+msgstr "La connexion avec %s s'est coupée : validez de nouveau tous les deux."
+
+msgid "%s doesn't want to trade right now."
+msgstr "%s ne veut pas de trade pour l'instant."
+
+msgid "%s didn't answer."
+msgstr "%s n'a pas répondu."
+
+msgid "%s is no longer online."
+msgstr "%s n'est plus connecté."
+
+msgid "%s is already in another trade."
+msgstr "%s est déjà dans un autre trade."
+
+msgid "The connection dropped: the trade is cancelled."
+msgstr "La connexion s'est coupée : le trade est annulé."
+
+msgid "The trade with %s is over."
+msgstr "Le trade avec %s est terminé."

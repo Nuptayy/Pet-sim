@@ -36,25 +36,39 @@ theme_override_constants/separation = 15
 layout_mode = 2
 size_flags_horizontal = 4
 theme_override_font_sizes/font_size = 24
-text = "Bienvenue !"
+text = "Welcome back!"
 
 [node name="HSeparator" type="HSeparator" parent="MarginContainer/VBoxContainer"]
 layout_mode = 2
 
+[node name="AwayLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+
+[node name="LimitLabel" type="Label" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.7, 0.3, 1)
+horizontal_alignment = 1
+
 [node name="CoinsLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Pièces gagnées: +..."
+text = "Coins earned: +..."
+horizontal_alignment = 1
 
 [node name="GemsLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Gemmes gagnées: +..."
+text = "Gems earned: +..."
+horizontal_alignment = 1
 
 [node name="EggsLabel" type="Label" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Œufs ouverts: ..."
+text = "Eggs hatched: ..."
+horizontal_alignment = 1
 
 [node name="DustBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
@@ -66,7 +80,7 @@ layout_mode = 2
 
 [node name="DustTitle" type="Label" parent="MarginContainer/VBoxContainer/DustBox"]
 layout_mode = 2
-text = "Poussière gagnée :"
+text = "Dust earned:"
 horizontal_alignment = 1
 
 [node name="DustTable" type="GridContainer" parent="MarginContainer/VBoxContainer/DustBox"]
@@ -76,22 +90,29 @@ size_flags_horizontal = 4
 theme_override_constants/h_separation = 12
 script = ExtResource("2_table")
 
-[node name="HSeparator2" type="HSeparator" parent="MarginContainer/VBoxContainer"]
+[node name="PetsBox" type="VBoxContainer" parent="MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="HSeparator" type="HSeparator" parent="MarginContainer/VBoxContainer/PetsBox"]
 layout_mode = 2
 
-[node name="Label" type="Label" parent="MarginContainer/VBoxContainer"]
+[node name="PetsTitle" type="Label" parent="MarginContainer/VBoxContainer/PetsBox"]
 layout_mode = 2
-size_flags_horizontal = 4
-text = "Meilleurs pets trouvés :"
+text = "Best pets found:"
+horizontal_alignment = 1
 
-[node name="PetDisplayBox" type="HBoxContainer" parent="MarginContainer/VBoxContainer"]
+[node name="PetGrid" type="GridContainer" parent="MarginContainer/VBoxContainer/PetsBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-size_flags_vertical = 4
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 12
+columns = 5
 
 [node name="ClaimButton" type="Button" parent="MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 40)
 layout_mode = 2
-text = "Claim !"
+text = "Claim"

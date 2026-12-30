@@ -3,6 +3,8 @@ extends Node
 
 # --- Signaux ---
 signal animation_started
+# Une ouverture commence à l'écran. is_lucky : elle a une luck multipliée (Lucky Eggs).
+signal opening_shown(is_lucky)
 signal animation_finished
 signal auto_hatch_ended(recap)
 
@@ -10,6 +12,7 @@ signal auto_hatch_ended(recap)
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const Dust = preload("res://Scripts/Dust.gd")
 const TreeTexts = preload("res://Scripts/TreeTexts.gd")
+const SecretCopy = preload("res://Scripts/SecretCopy.gd")
 const RED_CROSS_TEXTURE = preload("res://Assets/UI/red_cross.png")
 # Un pet occupe la moitié de sa case : au-delà de 1.90, il passerait sur ses voisins.
 const POP_SCALE_BY_ORDER = [1.20, 1.30, 1.50, 1.70, 1.90]
@@ -23,6 +26,11 @@ const LABEL_OUTLINE_SIZE = 14
 const LABEL_PIXELS_PER_EGG = 300.0
 const LABEL_DISTANCE_RATIO = 0.72
 const CRITICAL_COLOR = Color.GOLD
+# Un œuf critique donne deux pets ; au-delà, il est méga critique (Mega Critical). Son « pop » est celui d'un pet très rare.
+const MEGA_CRITICAL_COLOR = Color("ff5d5d")
+const MEGA_CRITICAL_POP = 3
+# Les œufs d'une ouverture chanceuse brillent comme un pet de ce type.
+const LUCKY_EGG_TYPE = "Golden"
 const COIN_CHECK_SECONDS = 1.0
 
 # --- Paramètres de Jeu ---
@@ -113,8 +121,13 @@ func _start_hatch_sequence(egg_name: String, requested_count: int, from_auto_hat
 		is_hatching = false
 		return result
 	animation_started.emit()
+	var is_lucky = result.get("lucky", false)
+	opening_shown.emit(is_lucky)
 	_cleanup_previous_instances()
 	_place_eggs_on_grid(result.pets, GameConfig.get_egg_scene(egg_name))
+	if is_lucky:
+		for instance in active_hatch_instances:
+			PetVisuals.apply_type_effect(instance.node, GameConfig.get_type_by_name(LUCKY_EGG_TYPE))
 	await _play_hatch_animation()
 	await _wait(END_PAUSE_SHARE * _get_cycle_duration())
 	_cleanup_previous_instances()
@@ -169,7 +182,7 @@ func prestige_if_ready():
 	_is_prestiging = false
 	if not result.ok:
 		return
-	DataManager.notify("Prestige automatique : + %s" % TreeTexts.format_points(int(result.points)))
+	DataManager.notify(tr("Auto prestige: + %s") % TreeTexts.format_points(int(result.points)))
 	if auto_hatch_enabled:
 		_auto_session.prestiges += 1
 		_auto_session.points += int(result.points)
@@ -206,10 +219,10 @@ func _add_to_auto_session(result: Dictionary):
 		var group = _auto_session.groups.get_or_add(kind_key, {"key": kind_key, "data": pet, "count": 0})
 		group.count += pet.count
 
-# 🔹 Résume la session pour le joueur, avec les sortes de pets gardées de la plus rare à la moins rare.
+# 🔹 Résume la session pour le joueur, avec les sortes de pets gardées de la meilleure à la moins bonne.
 func _create_auto_hatch_recap() -> Dictionary:
 	var best_groups = _auto_session.groups.values()
-	best_groups.sort_custom(func(a, b): return GameConfig.get_combined_chance(a.data) < GameConfig.get_combined_chance(b.data))
+	best_groups.sort_custom(func(a, b): return GameConfig.is_better_pet(a.data, b.data))
 	return {
 		"seconds": int(_auto_session.seconds),
 		"eggs": _auto_session.eggs,
@@ -277,7 +290,8 @@ func _play_hatch_animation():
 			_reveal_pet(instance.node, instance.pet_data, safe_speed)
 	await _wait(REVEAL_SHARE * _get_cycle_duration())
 
-# 🔹 Remplace un œuf par le modèle du pet tiré, avec son nom, son effet, l'annonce d'un critique et sa croix d'auto-delete.
+# 🔹 Remplace un œuf par le modèle du pet tiré, avec son nom, son effet, l'annonce d'un critique et sa croix d'auto-delete. Un secret
+# montre aussi son numéro, et s'annonce en haut de l'écran : son nom passe trop vite pendant un auto-hatch.
 func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 	if holder_node.get_child_count() > 0:
 		holder_node.get_child(0).visible = false
@@ -286,12 +300,19 @@ func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 	# Un pet prend la place de son œuf : il a la même taille que lui.
 	pet_instance.scale = Vector3.ONE * _egg_local_size / PetVisuals.PET_SIZE
 	pet_instance.global_rotation = camera.global_rotation
-	_add_label(holder_node, GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name), -LABEL_DISTANCE_RATIO, Color.WHITE)
+	var pet_label = GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
+	if not pet_data.numbers.is_empty():
+		pet_label += " " + SecretCopy.get_numbers_text(pet_data.numbers)
+		DataManager.notify(tr("Secret found: %s!") % pet_label)
+	_add_label(holder_node, pet_label, -LABEL_DISTANCE_RATIO, Color.WHITE)
 	var is_critical = pet_data.count > 1
-	if is_critical:
-		_add_label(holder_node, "CRITIQUE x%d" % pet_data.count, LABEL_DISTANCE_RATIO, CRITICAL_COLOR)
+	var is_mega_critical = pet_data.count > 2
+	if is_mega_critical:
+		_add_label(holder_node, tr("MEGA CRITICAL x%d") % pet_data.count, LABEL_DISTANCE_RATIO, MEGA_CRITICAL_COLOR)
+	elif is_critical:
+		_add_label(holder_node, tr("CRITICAL x%d") % pet_data.count, LABEL_DISTANCE_RATIO, CRITICAL_COLOR)
 	if pet_data.type.order > 0 or is_critical:
-		_play_pop_animation(pet_instance, pet_data.type.order, safe_speed)
+		_play_pop_animation(pet_instance, maxi(pet_data.type.order, MEGA_CRITICAL_POP if is_mega_critical else 0), safe_speed)
 	if pet_data.get("to_be_deleted", false):
 		var cross_sprite = Sprite3D.new()
 		cross_sprite.texture = RED_CROSS_TEXTURE

@@ -91,7 +91,7 @@ size_flags_vertical = 3
 [node name="ComfortTitle" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Content/Side"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
-text = "Conforts, gardés pour toujours"
+text = "Rebirth perks, kept forever"
 
 [node name="ComfortList" type="VBoxContainer" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Content/Side"]
 unique_name_in_owner = true
@@ -102,17 +102,17 @@ theme_override_constants/separation = 0
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-tooltip_text = "Avec +50%, si tes prestiges t'ont déjà donné 100 points depuis le dernier rebirth, le prochain part dès qu'il en donne 50."
+tooltip_text = "With +50%, if your prestiges already gave you 100 points since your last rebirth, the next one starts as soon as it gives 50."
 
 [node name="HintLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 modulate = Color(1, 1, 1, 0.6)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
-text = "Double-clique sur un node pour l'acheter : il l'est jusqu'au prochain rebirth. Conseil : prends les nodes « Coins » de chaque étage, ce sont eux qui font avancer le plus vite."
+text = "Double-click a node to buy it: it's yours until your next rebirth. Tip: get the Coins nodes on every floor, they speed you up the most."
 horizontal_alignment = 1
 
 [node name="CloseButton" type="Button" parent="CenterContainer/Panel/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
-text = "Fermer"
+text = "Close"
