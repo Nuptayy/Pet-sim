@@ -10,6 +10,7 @@ const PET_SIZE = 2.8
 # Effets dessinés sur un carré posé devant le pet, pour pouvoir déborder de sa silhouette.
 const SCREEN_EFFECTS = ["res://Shaders/glitch_effect.gdshader"]
 const SCREEN_EFFECT_MARGIN = Vector2(1.6, 0.3)
+const EFFECT_SQUARE_NAME = "EffectSquare"
 
 # --- État Partagé ---
 static var _effect_materials: Dictionary = {}
@@ -118,12 +119,14 @@ static func _fit_model(model: Node3D):
 	model.scale = Vector3.ONE * ratio
 	model.position = Vector3.DOWN * bounds.get_center().y * ratio
 
-# 🔹 Pose devant un modèle le carré qui porte un effet d'écran.
+# 🔹 Pose devant un modèle le carré qui porte un effet d'écran, centré sur l'axe autour duquel il tourne : ailleurs, il s'écarterait
+# de sa place pendant une pirouette.
 static func _add_screen_effect(model: Node3D, material: Material, bounds: AABB, unit: float, layers: int):
 	var square = MeshInstance3D.new()
+	square.name = EFFECT_SQUARE_NAME
 	square.mesh = QuadMesh.new()
-	square.mesh.size = Vector2(bounds.size.x, bounds.size.y) + SCREEN_EFFECT_MARGIN * unit
-	square.position = bounds.get_center()
+	square.mesh.size = Vector2(2.0 * maxf(absf(bounds.position.x), absf(bounds.end.x)), bounds.size.y) + SCREEN_EFFECT_MARGIN * unit
+	square.position.y = bounds.get_center().y
 	square.extra_cull_margin = bounds.size.length()
 	square.material_override = material
 	square.layers = layers

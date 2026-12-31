@@ -3,6 +3,7 @@ extends PanelContainer
 
 # --- Signaux ---
 signal upgrade_requested(relic_id, to_max)
+signal auto_toggled(relic_id, is_wanted)
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
@@ -12,6 +13,8 @@ const ICON_PATH = "res://Assets/UI/relics/%s.svg"
 const BONUS_NAMES = {"coins": "Coins", "gems": "Gems", "luck": "Luck", "types": "Type Luck", "secret_luck": "Secret Luck", "dust": "Dust"}
 const NOT_CRAFTED_COLOR = Color(0.35, 0.35, 0.35)
 const TOO_EXPENSIVE_COLOR = Color(1.0, 0.5, 0.45)
+const AUTO_TOOLTIP = "Ticked: Auto Relics upgrades it after each hatch, if you have enough dust.\nUnticked: only you can upgrade it."
+const ENDLESS_AUTO_TOOLTIP = "Ticked: Auto Relics upgrades it after each hatch, with the dust your other ticked relics no longer need.\nUnticked: only you can upgrade it."
 
 # --- État ---
 var _relic_id: String
@@ -19,10 +22,11 @@ var _relic_id: String
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Connecte les boutons de la ligne.
+# 🔹 Connecte les boutons et la case de la ligne.
 func _ready():
 	%UpgradeButton.pressed.connect(func(): upgrade_requested.emit(_relic_id, false))
 	%MaxButton.pressed.connect(func(): upgrade_requested.emit(_relic_id, true))
+	%AutoCheckBox.toggled.connect(func(is_on): auto_toggled.emit(_relic_id, is_on))
 
 
 # --- Méthodes Publiques ---
@@ -33,6 +37,7 @@ func setup(relic_id: String):
 	%DescriptionLabel.text = GameConfig.relics[relic_id].description
 	var icon_path = ICON_PATH % relic_id
 	%Icon.texture = load(icon_path) if ResourceLoader.exists(icon_path) else UNKNOWN_ICON
+	%AutoCheckBox.tooltip_text = ENDLESS_AUTO_TOOLTIP if GameConfig.is_relic_endless(relic_id) else AUTO_TOOLTIP
 
 # 🔹 Met à jour le type, le niveau, le bonus et le prix du niveau suivant. is_waiting bloque les boutons.
 func refresh(is_waiting: bool):
@@ -53,6 +58,7 @@ func refresh(is_waiting: bool):
 	var is_maxed = GameConfig.is_relic_maxed(_relic_id, level)
 	%NextBox.visible = not is_maxed
 	%MaxButton.visible = not is_maxed
+	_show_auto_box(is_maxed, is_waiting)
 	if is_maxed:
 		%NextBonusLabel.text = "Max level"
 		%UpgradeButton.text = "MAX"
@@ -71,6 +77,15 @@ func _get_level_text(level: int) -> String:
 		return tr("Level %d") % level
 	var max_level = GameConfig.get_relic_max_level(_relic_id)
 	return tr("Level %d / %d") % [mini(level, max_level), max_level]
+
+# 🔹 Montre la case « Auto », si les relics s'achètent toutes seules. Au niveau maximum, il n'en reste que la place : les colonnes ne
+# bougent pas. En attendant le serveur, elle garde ce que le joueur vient de choisir.
+func _show_auto_box(is_maxed: bool, is_waiting: bool):
+	%AutoBox.visible = DataManager.can_choose_relics()
+	%AutoCheckBox.visible = not is_maxed
+	%AutoCheckBox.disabled = is_waiting
+	if %AutoBox.visible and not is_waiting:
+		%AutoCheckBox.set_pressed_no_signal(_relic_id in DataManager.wanted_relics)
 
 # 🔹 Affiche le bonus et le prix du niveau suivant, et ce que le joueur a de cette poussière. Son type reste caché tant qu'il ne l'a pas découvert.
 func _show_next_level(level: int, is_waiting: bool):

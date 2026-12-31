@@ -1,9 +1,13 @@
 # AchievementsMenu.gd
+# Le menu des succès, et dans son deuxième onglet, la maîtrise des œufs (MasteryPage.gd).
 extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const ROW_SCENE = preload("res://Scenes/AchievementRow.tscn")
+const TAB_TITLES = ["Achievements", "Egg Mastery"]
+const MASTERY_TAB = 1
 const NO_TITLE_TEXT = "None"
 
 # --- État ---
@@ -15,6 +19,11 @@ var _is_waiting: bool = false
 
 # 🔹 Crée une ligne par succès (un seul palier : c'est un exploit), et suit leur avancée chaque seconde.
 func _ready():
+	for i in range(TAB_TITLES.size()):
+		%Tabs.set_tab_title(i, TAB_TITLES[i])
+	# Un serveur plus ancien ne connaît pas la maîtrise : le menu reste sans onglets.
+	%Tabs.tabs_visible = not GameConfig.egg_mastery.is_empty()
+	%Tabs.get_tab_bar().draw.connect(SlotBadges.draw_tab_marks.bind(%Tabs, has_new_mark))
 	%CloseButton.pressed.connect(hide)
 	%ClaimAllButton.pressed.connect(func(): _claim(Backend.claim_all_achievements))
 	%TitleChoice.item_selected.connect(_on_title_selected)
@@ -31,6 +40,13 @@ func _ready():
 	timer.autostart = true
 	timer.timeout.connect(_refresh_rows)
 	add_child(timer)
+
+
+# --- Méthodes Publiques ---
+
+# 🔹 Indique si quelque chose est à réclamer dans un onglet.
+func has_new_mark(tab: int) -> bool:
+	return not (DataManager.ready_mastery if tab == MASTERY_TAB else DataManager.ready_tiers).is_empty()
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
@@ -69,6 +85,7 @@ func _run(request: Callable) -> Dictionary:
 func _refresh():
 	if not is_visible_in_tree():
 		return
+	%Tabs.get_tab_bar().queue_redraw()
 	%ClaimAllButton.disabled = _is_waiting or DataManager.ready_tiers.is_empty()
 	_refresh_titles()
 	_refresh_rows()

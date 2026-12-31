@@ -57,6 +57,8 @@ const UPGRADE_UNITS = {
 const STREAK_EFFECT = "Your streak: %s eggs, %s luck"
 const COLLECTOR_EFFECT = "Pets found: %d, %s Coins"
 const PER_PET = "%s per pet"
+# Jusqu'où la luck aide un secret. « %s » : « 1 in 1.0M ».
+const SECRET_LUCK_LIMIT = "Luck stops raising a secret's chance once it reaches %s per egg."
 
 # Nom et explication de chaque effet de l'arbre de prestige, puis son nom au pluriel s'il change. « %s » : la valeur du node.
 const EFFECTS = {
@@ -78,6 +80,7 @@ const EFFECTS = {
 # Ce qu'un rebirth donne pour toujours, sans rien à allumer : son nom et son explication. « %s » : sa valeur.
 const GIFTS = {
 	"hunt": ["Track a secret: pity x%s", "Choose a secret with the \"Track\" button on its egg: its pity builds up faster, so it drops more often."],
+	"eggs": ["+%s eggs per hatch", "Hatches more eggs at a time, on top of both trees."],
 	"team": ["+%s team slots", "Room for more pets in your team, on top of the Gem Tree slots."],
 	"offline": ["Offline earnings: %s%%", "What your team earns while the game is closed, before the Prestige Tree."],
 	"all_pets": ["Prestiges keep all your pets", "A prestige only takes your Coins now."]
@@ -90,9 +93,16 @@ const USELESS_KEPT_PETS = "No longer useful: your prestiges already keep all you
 const COMFORTS = {
 	"auto_equip": ["Auto Equip", "Equips your best pets for Coins after every hatch."],
 	"auto_fuse": ["Auto Fuse", "Fuses your pets after every hatch, except secrets and the ones you locked."],
-	"auto_relics": ["Auto Relics", "Upgrades your relics as soon as you have enough dust. Endless relics go last: they leave the others the dust they need."],
-	"auto_prestige": ["Auto Prestige", "Prestiges on its own while the game is open, then carries on with the auto-hatch."]
+	"auto_relics": ["Auto Relics", "After every hatch, upgrades the relics ticked in the Workshop.\nEndless relics go last: they leave the others the dust they need."],
+	"auto_prestige": ["Auto Prestige", "Prestiges on its own while the game is open, then carries on with the auto-hatch."],
+	"auto_tree": ["Auto Tree", "Buys Prestige Tree nodes after every prestige: the next tier first, then the nodes you ticked.\nThe others wait until they cost next to nothing, unless the next tier or your rebirth needs them.\nOnce you can do your rebirth, it keeps the points for it."]
 }
+
+# Ce que l'arbre automatique fait d'un node : son mur, un effet coché, un effet décoché. « %d » : une part des points.
+const AUTO_GATE = "After a prestige, Auto Tree buys this tier as soon as it can."
+const AUTO_WANTED = "After a prestige, Auto Tree buys it as soon as it can."
+const AUTO_WAITING = "After a prestige, Auto Tree buys it if it's under %d%% of your points, or if a tier or rebirth needs it."
+const AUTO_BOX_TOOLTIP = "Ticked: bought after a prestige, as soon as possible.\nUnticked: bought once it costs next to nothing, or if the next tier or your rebirth needs it.\nCounts for all the nodes of this kind, in the whole tree, even after a rebirth."
 
 
 # --- Icônes ---
@@ -103,6 +113,13 @@ static func get_icon(id: String) -> Texture2D:
 
 
 # --- Gem Tree ---
+
+# 🔹 Retourne l'explication d'une amélioration, déjà traduite. Celle de Secret Luck dit aussi jusqu'où elle sert, si le serveur l'envoie.
+static func get_upgrade_description(upgrade_id: String) -> String:
+	var description = Language.translate(GameConfig.gem_upgrades[upgrade_id].description)
+	if upgrade_id == "secret_luck" and GameConfig.secret_best_chance > 0.0:
+		description += "\n" + Language.translate(SECRET_LUCK_LIMIT) % NumberFormat.format_chance(GameConfig.secret_best_chance)
+	return description
 
 # 🔹 Écrit le bonus d'une amélioration à un niveau : « +3 eggs », « +75% ». Vide si elle ne donne pas de nombre.
 static func get_upgrade_bonus_text(upgrade_id: String, level: int) -> String:
@@ -156,6 +173,20 @@ static func get_gift_text(gift: Dictionary) -> String:
 		return HIDDEN_NAME
 	var text = Language.translate(GIFTS[gift.effect][0])
 	return text % NumberFormat.format_gain(100.0 * gift.value if gift.effect == "offline" else gift.value) if "%s" in text else text
+
+# 🔹 Écrit ce que l'arbre automatique fera d'un node. Vide s'il est éteint, ou si le node est déjà acheté.
+static func get_auto_text(place: Vector2i) -> String:
+	if not DataManager.is_tree_automatic() or DataManager.prestige_nodes.has(place):
+		return ""
+	if place.y == 0:
+		return Language.translate(AUTO_GATE)
+	if GameConfig.get_prestige_node(place.x, place.y).effect in DataManager.wanted_effects:
+		return Language.translate(AUTO_WANTED)
+	return Language.translate(AUTO_WAITING) % roundi(100.0 * GameConfig.prestige.wait_share)
+
+# 🔹 Annonce les nodes que l'arbre automatique vient d'acheter.
+static func get_auto_purchase_text(node_count: int) -> String:
+	return Language.translate_plural("Auto Tree: %d node bought", "Auto Tree: %d nodes bought", node_count) % node_count
 
 # 🔹 Écrit des points : « 1 point », « 10K points ».
 static func format_points(points: int) -> String:

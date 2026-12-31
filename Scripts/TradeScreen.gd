@@ -9,6 +9,8 @@ const TradePets = preload("res://Scripts/TradePets.gd")
 const TradeTexts = preload("res://Scripts/TradeTexts.gd")
 const CELL_SCENE = preload("res://Scenes/TradeCell.tscn")
 const INVENTORY_SLOT_SIZE = 90.0
+# Cases de l'inventaire créées à chaque image : toutes d'un coup, un gros inventaire figeait le jeu à l'ouverture.
+const SLOTS_PER_FRAME = 40
 # Comme MAX_PETS dans server/app/trade.py.
 const MAX_PETS = 200
 # Des clics rapprochés partent ensemble.
@@ -26,7 +28,8 @@ const SILENT = "Your connection isn't responding: nothing will be traded until i
 
 # --- État ---
 var _trade_id: int = 0
-# Inventaire du joueur (voir TradePets.gd), et la case de chaque groupe.
+# Inventaire du joueur (voir TradePets.gd), et la case de chaque groupe, dans le même ordre : les dernières ne sont pas encore créées
+# juste après l'ouverture.
 var _groups: Array = []
 var _slots: Dictionary = {}
 # Ce que donne le joueur : {clé du groupe: nombre de pets}, et la case de chacun.
@@ -51,10 +54,11 @@ func _ready():
 	DataManager.trade_changed.connect(_on_trade_changed)
 	DataManager.inventory_updated.connect(_on_inventory_updated)
 
-# 🔹 Tient le compte à rebours et les deux boutons à jour.
+# 🔹 Tient le compte à rebours et les deux boutons à jour, et finit la liste des pets du joueur.
 func _process(_delta: float):
 	if visible:
 		_update_buttons()
+		_add_slots(SLOTS_PER_FRAME)
 
 
 # --- Méthodes Publiques ---
@@ -98,7 +102,7 @@ func _on_trade_changed():
 func _on_inventory_updated():
 	if not visible:
 		return
-	_show_inventory()
+	_show_inventory(_slots.size())
 	for key in _given.keys():
 		_set_quantity(key, _given[key])
 
@@ -157,24 +161,29 @@ func _start(trade: Dictionary):
 	show()
 	# Le clavier ne garde aucun bouton du jeu, derrière.
 	get_viewport().gui_release_focus()
-	_show_inventory()
+	_show_inventory(SLOTS_PER_FRAME)
 	_show_given()
 	%ReceivedTitle.text = tr("%s gives") % trade.partner
 
-# 🔹 Refait la liste des pets du joueur.
-func _show_inventory():
+# 🔹 Refait la liste des pets du joueur, avec ses premières cases : autant qu'avant, elle reste où le joueur l'a fait défiler.
+func _show_inventory(slot_count: int):
 	_groups = TradePets.get_inventory_groups()
 	_slots.clear()
 	PetVisuals.clear_children(%InventoryPets)
-	for group in _groups:
-		_slots[group.key] = TradePets.add_slot(%InventoryPets, group, INVENTORY_SLOT_SIZE)
-		_slots[group.key].pressed.connect(_on_slot_pressed.bind(group.key))
-		_slots[group.key].show_given_mark(_given.get(group.key, 0))
-	_apply_search()
+	_add_slots(slot_count)
+
+# 🔹 Ajoute les cases suivantes de la liste.
+func _add_slots(count: int):
+	for group in _groups.slice(_slots.size(), _slots.size() + count):
+		var slot = TradePets.add_slot(%InventoryPets, group, INVENTORY_SLOT_SIZE)
+		slot.pressed.connect(_on_slot_pressed.bind(group.key))
+		slot.show_given_mark(_given.get(group.key, 0))
+		slot.visible = TradePets.matches(group, %SearchEdit.text)
+		_slots[group.key] = slot
 
 # 🔹 Montre seulement les pets qui correspondent à la recherche.
 func _apply_search():
-	for group in _groups:
+	for group in _groups.slice(0, _slots.size()):
 		_slots[group.key].visible = TradePets.matches(group, %SearchEdit.text)
 
 # 🔹 Montre ce que donne le joueur, sans refaire les cases déjà là : celle sous la souris reste en place.

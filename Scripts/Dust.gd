@@ -21,6 +21,10 @@ static func get_deletion_gain(pet_name: String, type_name: String, count: int) -
 
 # --- Textes ---
 
+# 🔹 Ajoute à un message la poussière gagnée, sur sa propre ligne. Sans poussière, il reste tel quel.
+static func add_line(message: String, gained: Dictionary) -> String:
+	return message if gained.is_empty() else "%s\n+ %s" % [message, format(gained)]
+
 # 🔹 Écrit de la poussière : « 24 Classic Dust, 6 Golden, 1 Cosmic ».
 static func format(dust: Dictionary) -> String:
 	var parts = []

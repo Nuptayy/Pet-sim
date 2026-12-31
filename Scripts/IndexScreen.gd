@@ -5,8 +5,7 @@ extends "res://Scripts/OverlayMenu.gd"
 const INDEX_SLOT_SCENE = preload("res://Scenes/IndexSlot.tscn")
 const INDEX_REWARD_PANEL_SCENE = preload("res://Scenes/IndexRewardPanel.tscn")
 const OtherPets = preload("res://Scripts/OtherPets.gd")
-const NEW_MARK_TEXTURE = preload("res://Assets/UI/new_mark.svg")
-const NEW_MARK_SIZE = 13.0
+const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const PETS_PER_ROW = 6
 const OWN_INDEX_TITLE = "Pet Index"
 
@@ -30,7 +29,7 @@ func _ready():
 	visibility_changed.connect(_on_visibility_changed)
 	tree_exiting.connect(_end_visit)
 	tab_container.tab_changed.connect(func(_tab): _on_tab_shown())
-	tab_container.get_tab_bar().draw.connect(_draw_new_marks)
+	tab_container.get_tab_bar().draw.connect(SlotBadges.draw_tab_marks.bind(tab_container, has_new_mark))
 
 # 🔹 Fermer le jeu termine aussi la visite, tant que la requête peut encore partir.
 func _notification(what: int):
@@ -140,16 +139,6 @@ func _end_visit():
 		Backend.mark_index_seen(_seen_pets)
 		_seen_pets = {}
 
-# 🔹 Dessine un « ! » rouge dans le coin des onglets qui contiennent une nouveauté ou une récompense à réclamer. Dessiné par-dessus,
-# il ne change jamais la taille des onglets.
-func _draw_new_marks():
-	var tab_bar = tab_container.get_tab_bar()
-	for i in range(tab_container.get_tab_count()):
-		if has_new_mark(i):
-			var tab_rect = tab_bar.get_tab_rect(i)
-			var corner = Vector2(tab_rect.end.x - NEW_MARK_SIZE, tab_rect.position.y)
-			tab_bar.draw_texture_rect(NEW_MARK_TEXTURE, Rect2(corner, Vector2(NEW_MARK_SIZE, NEW_MARK_SIZE)), false)
-
 # 🔹 Indique si un onglet contient une nouveauté ou une récompense à réclamer, même s'il n'est pas encore rempli.
 func has_new_mark(tab: int) -> bool:
 	if not is_own_index():
@@ -210,9 +199,8 @@ func _add_egg_section_to_tab(parent_vbox: VBoxContainer, egg_def: Dictionary, ty
 			slot.setup_hidden_secret(pet_name)
 		else:
 			slot.setup(pet_name, type_info, DataManager.is_discovered(pet_name, type_name, _get_index()))
-		if is_secret:
-			slot.mark_as_secret()
-			shows_secret = true
+		slot.show_rarity(pet_name)
+		shows_secret = shows_secret or is_secret
 		if _visited_index.is_empty() and DataManager.is_new_discovery(pet_name, type_name):
 			slot.set_new_badge(true)
 			slot.mouse_entered.connect(_on_new_slot_hovered.bind(type_name, pet_name))

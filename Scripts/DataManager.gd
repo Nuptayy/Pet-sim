@@ -46,7 +46,6 @@ var equipped_pets: Array[int] = []
 var team_presets: Dictionary = {}
 var new_slots: Dictionary = {}
 var locked_kinds: Dictionary = {}
-var can_lock_pets: bool = false
 
 var discovered_pets: Dictionary = {}
 var new_discoveries: Dictionary = {}
@@ -56,10 +55,14 @@ var egg_index_status: Dictionary = {}
 var hunted_secret: String = ""
 
 # Paliers réclamés et paliers à réclamer, rangés {succès: nombre de paliers}. title : {achievement_id, tier}, ou vide.
-var has_achievements: bool = false
 var claimed_tiers: Dictionary = {}
 var ready_tiers: Dictionary = {}
 var title: Dictionary = {}
+
+# Maîtrise des œufs, rangée {œuf: nombre} : œufs ouverts, paliers réclamés, et paliers atteints s'il en reste à réclamer.
+var opened_eggs: Dictionary = {}
+var claimed_mastery: Dictionary = {}
+var ready_mastery: Dictionary = {}
 
 # Poussières rangées {type: quantité}, et niveaux des relics rangés {relic: niveau}.
 var dust: Dictionary = {}
@@ -74,14 +77,18 @@ var prestige_nodes: Dictionary = {}
 var prestiges: int = 0
 var rebirths: int = 0
 var comforts: Array = []
+# Effets de l'arbre que l'achat automatique prend dès que possible : ceux dont la case est cochée.
+var wanted_effects: Array = []
+# Relics que « Auto Relics » achète : celles dont la case est cochée. null : un serveur plus ancien les achète toutes.
+var wanted_relics = null
 
-# Tout ce que l'équipe, les arbres, les rebirths, l'index, les succès et les relics donnent au joueur : calculé par le
-# serveur et reçu avec chaque réponse (Bonuses dans server/app/rules.py).
+# Tout ce que l'équipe, les arbres, les rebirths, l'index, les succès, la maîtrise des œufs et les relics donnent au joueur :
+# calculé par le serveur et reçu avec chaque réponse (Bonuses dans server/app/rules.py).
 var bonuses: Dictionary = {}
 var luck_percent: int = 100
-var can_set_luck: bool = false
+# -1 : un serveur plus ancien n'a pas ce réglage.
+var type_luck_percent: int = 100
 var is_private: bool = false
-var can_be_private: bool = false
 var upgrade_levels: Dictionary = {}
 var offline_hatch_target: String = ""
 
@@ -96,6 +103,8 @@ var sent_trade_invite: Dictionary = {}
 
 # --- État Interne ---
 var _owned_counts: Dictionary = {}
+# Les pets de player_inventory, rangés {numéro: pet}.
+var _pets_by_id: Dictionary = {}
 var _last_trade_notice: int = 0
 var _left_trade_id: int = 0
 
@@ -126,22 +135,19 @@ func load_state(state: Dictionary, is_new_session: bool):
 	var saved_teams = state.get("team_presets", {})
 	for preset in saved_teams:
 		team_presets[int(preset)] = saved_teams[preset]
-	can_lock_pets = state.has("locked_kinds")
 	locked_kinds = {}
-	var locked_pets = state.get("locked_kinds", {})
-	for pet_name in locked_pets:
-		for type_name in locked_pets[pet_name]:
+	for pet_name in state.locked_kinds:
+		for type_name in state.locked_kinds[pet_name]:
 			locked_kinds[get_kind_key(pet_name, type_name)] = true
 	egg_index_status = state.index_rewards
 	auto_delete_filters = state.auto_delete_filters
-	can_set_luck = state.has("luck_percent")
-	luck_percent = int(state.get("luck_percent", 100))
-	can_be_private = state.has("private")
-	is_private = state.get("private", false)
+	luck_percent = int(state.luck_percent)
+	type_luck_percent = int(state.get("type_luck_percent", -1))
+	is_private = state.private
 	set_hunted_secret(state.get("hunted_secret"))
-	has_achievements = state.has("achievements")
-	claimed_tiers = _to_int_values(state.get("achievements", {}))
+	claimed_tiers = _to_int_values(state.achievements)
 	title = _read_title(state.get("title"))
+	_read_mastery(state.get("egg_mastery", {}))
 	relic_levels = _to_int_values(state.get("relics", {}))
 	offline_hatch_target = "" if state.offline_hatch_target == null else state.offline_hatch_target
 	upgrade_levels = _to_int_values(state.upgrades)
@@ -151,8 +157,11 @@ func load_state(state: Dictionary, is_new_session: bool):
 	prestiges = int(state.prestiges)
 	rebirths = int(state.rebirths)
 	comforts = state.comforts
+	wanted_effects = state.get("wanted_effects", [])
+	wanted_relics = state.get("wanted_relics")
 	var owned_before = _owned_counts
 	_owned_counts = {}
+	_pets_by_id = {}
 	player_inventory = _create_pets(state.pets, state.get("secret_pets", []))
 	player_inventory.sort_custom(func(a, b): return a.unique_id < b.unique_id)
 	if is_new_session:
@@ -213,16 +222,9 @@ func set_rarest_pet(rarest_pet):
 
 # --- Inventaire ---
 
-# 🔹 Retourne le nombre de places encore libres dans l'inventaire.
-func get_free_inventory_space() -> int:
-	return maxi(0, get_max_inventory_size() - player_inventory.size())
-
 # 🔹 Retourne l'instance de pet correspondant à un identifiant, ou un dictionnaire vide.
 func get_pet_by_id(pet_id: int) -> Dictionary:
-	for pet in player_inventory:
-		if pet.unique_id == pet_id:
-			return pet
-	return {}
+	return _pets_by_id.get(pet_id, {})
 
 # 🔹 Applique en une fois des retraits et des ajouts de pets, rangés comme dans _create_pets, avec un seul signal.
 func apply_inventory_change(removed_ids: Array, added_pets: Dictionary, secret_pets: Array = []):
@@ -235,6 +237,7 @@ func apply_inventory_change(removed_ids: Array, added_pets: Dictionary, secret_p
 		for pet in player_inventory:
 			if id_set.has(pet.unique_id):
 				_owned_counts[get_kind_key(pet.base_name, pet.type.name)] -= 1
+				_pets_by_id.erase(pet.unique_id)
 			else:
 				kept.append(pet)
 		player_inventory = kept
@@ -271,8 +274,8 @@ func _update_new_slots(owned_before: Dictionary):
 		elif owned_before.get(kind_key, 0) == 0:
 			new_slots[kind_key] = true
 
-# 🔹 Crée et compte les pets d'un inventaire rangé {espèce: {type: [numéros]}}. Les pets d'une même sorte partagent leurs stats.
-# secret_pets : une ligne [numéro du pet, numéro d'exemplaire, pseudo de celui qui l'a trouvé, heure] par pet secret. Elle
+# 🔹 Crée, compte et range par numéro les pets d'un inventaire {espèce: {type: [numéros]}}. Ceux d'une même sorte partagent leurs
+# stats. secret_pets : une ligne [numéro du pet, numéro d'exemplaire, pseudo de celui qui l'a trouvé, heure] par pet secret. Elle
 # devient le champ « copy » du pet, vide pour les autres (textes dans SecretCopy.gd).
 func _create_pets(pets_by_kind: Dictionary, secret_pets: Array) -> Array[Dictionary]:
 	var copies = {}
@@ -291,6 +294,7 @@ func _create_pets(pets_by_kind: Dictionary, secret_pets: Array) -> Array[Diction
 					"unique_id": int(pet_id), "base_name": pet_name, "type": type_info, "stats": stats, "strength": strength,
 					"copy": copies.get(int(pet_id), {})
 				})
+				_pets_by_id[int(pet_id)] = pets.back()
 	return pets
 
 # 🔹 Retourne ce qu'un pet ajoute à l'équipe actuelle : ses stats, ou pour un secret, une part de celles du meilleur pet normal équipé.
@@ -393,9 +397,10 @@ func get_discovered_types(index: Dictionary = get_own_index()) -> Array:
 	return get_all_types().filter(func(type_name):
 		return type_name == GameConfig.BASE_TYPE or index.pets.values().any(func(types): return types.has(type_name)))
 
-# 🔹 Indique si le joueur connaît un type : il en a trouvé un pet, ou en a reçu un dans un trade (peut-être devenu de la poussière).
+# 🔹 Indique si le joueur connaît un type : il en a trouvé un pet, ou en a reçu un dans un trade (peut-être devenu de la poussière,
+# même déjà toute dépensée).
 func is_type_known(type_name: String) -> bool:
-	return type_name in get_discovered_types() or get_dust(type_name) > 0.0 \
+	return type_name in get_discovered_types() or dust.has(type_name) \
 		or _owned_counts.keys().any(func(kind_key): return _owned_counts[kind_key] > 0 and kind_key.ends_with("_" + type_name))
 
 # 🔹 Retourne le nom d'un type, ou « ??? » tant que le joueur n'en a eu aucun pet : il reste caché partout, comme son onglet dans l'index.
@@ -465,12 +470,16 @@ func set_ready_tiers(tiers: Dictionary):
 	ready_tiers = _to_int_values(tiers)
 	if ready_tiers == known_tiers:
 		return
-	var new_ids = ready_tiers.keys().filter(func(id): return ready_tiers[id] > maxi(known_tiers.get(id, 0), get_claimed_tiers(id)))
+	var new_ids = _find_new_ids(ready_tiers, known_tiers, claimed_tiers)
 	if new_ids.size() == 1:
 		notify(tr("Achievement complete: %s!") % tr(GameConfig.achievements[new_ids[0]].name))
 	elif new_ids.size() > 1:
 		notify(tr("%d achievements complete!") % new_ids.size())
 	achievements_changed.emit()
+
+# 🔹 Retourne les succès, ou les œufs, dont un palier vient d'être atteint : il n'était ni à réclamer, ni déjà réclamé.
+func _find_new_ids(ready: Dictionary, known: Dictionary, claimed: Dictionary) -> Array:
+	return ready.keys().filter(func(id): return ready[id] > maxi(known.get(id, 0), claimed.get(id, 0)))
 
 # 🔹 Indique si les gains affichés terminent un palier que le serveur n'a pas encore confirmé.
 func has_unconfirmed_tier() -> bool:
@@ -530,6 +539,49 @@ func _count_types(type_names: Array, lowest_type: String) -> int:
 # 🔹 Lit le titre envoyé par le serveur : null devient un dictionnaire vide.
 func _read_title(new_title) -> Dictionary:
 	return {} if new_title == null else {"achievement_id": new_title.achievement_id, "tier": int(new_title.tier)}
+
+
+# --- Maîtrise des Œufs ---
+#
+# Un onglet du menu des succès : elle prévient l'interface par le même signal.
+
+# 🔹 Retourne le nombre de paliers d'un œuf dont le joueur a pris le bonus.
+func get_claimed_mastery(egg_name: String) -> int:
+	return claimed_mastery.get(egg_name, 0)
+
+# 🔹 Note des paliers d'œufs comme réclamés.
+func set_claimed_mastery(tiers: Dictionary):
+	claimed_mastery.merge(_to_int_values(tiers), true)
+
+# 🔹 Remplace les paliers d'œufs à réclamer par ceux du serveur, et annonce au joueur ceux qu'il vient d'atteindre.
+func set_ready_mastery(tiers: Dictionary):
+	var known_mastery = ready_mastery
+	ready_mastery = _to_int_values(tiers)
+	if ready_mastery == known_mastery:
+		return
+	var new_eggs = _find_new_ids(ready_mastery, known_mastery, claimed_mastery)
+	if new_eggs.size() == 1:
+		notify(tr("Mastery tier reached: %s!") % new_eggs[0])
+	elif new_eggs.size() > 1:
+		notify(tr("%d eggs reached a mastery tier!") % new_eggs.size())
+	achievements_changed.emit()
+
+# 🔹 Additionne les bonus de tous les paliers réclamés, rangés {effet: total} (0.07 pour +7 %).
+func get_mastery_bonuses() -> Dictionary:
+	var totals = {}
+	for i in range(GameConfig.egg_mastery.size()):
+		var tier = GameConfig.egg_mastery[i]
+		var egg_count = claimed_mastery.values().filter(func(claimed): return claimed > i).size()
+		totals[tier.effect] = totals.get(tier.effect, 0.0) + tier.value * egg_count
+	return totals
+
+# 🔹 Lit la maîtrise envoyée par le serveur : {œuf: {opened, claimed}}.
+func _read_mastery(mastery: Dictionary):
+	opened_eggs = {}
+	claimed_mastery = {}
+	for egg_name in mastery:
+		opened_eggs[egg_name] = int(mastery[egg_name].opened)
+		claimed_mastery[egg_name] = int(mastery[egg_name].claimed)
 
 
 # --- Poussières et Relics ---
@@ -602,7 +654,11 @@ func get_collector_bonus() -> float:
 
 # 🔹 Retourne les points que donnerait un prestige maintenant.
 func get_pending_points() -> int:
-	return maxi(0, GameConfig.get_prestige_points(cycle_coins) - received_points)
+	return maxi(0, GameConfig.get_prestige_points(cycle_coins, get_prestige_boost()) - received_points)
+
+# 🔹 Retourne les Coins, gagnés depuis le dernier rebirth, qui donneront un point de plus.
+func get_next_point_coins() -> float:
+	return GameConfig.get_prestige_coins(received_points + get_pending_points() + 1, get_prestige_boost())
 
 # 🔹 Indique si un œuf est en vente et ouvert par les rebirths du joueur.
 func is_egg_open(egg_def: Dictionary) -> bool:
@@ -668,6 +724,24 @@ func is_comfort_unlocked(comfort_id: String) -> bool:
 func set_comforts(new_comforts: Array):
 	comforts = new_comforts
 	prestige_changed.emit()
+
+# 🔹 Indique si l'arbre de prestige s'achète tout seul après chaque prestige.
+func is_tree_automatic() -> bool:
+	return "auto_tree" in comforts
+
+# 🔹 Retient les effets que l'arbre automatique prend dès que possible, et prévient l'interface.
+func set_wanted_effects(new_effects: Array):
+	wanted_effects = new_effects
+	prestige_changed.emit()
+
+# 🔹 Indique si le joueur choisit les relics achetées toutes seules : pas tant que rien ne les achète.
+func can_choose_relics() -> bool:
+	return "auto_relics" in comforts and wanted_relics != null
+
+# 🔹 Retient les relics achetées toutes seules, et prévient l'interface.
+func set_wanted_relics(new_relics: Array):
+	wanted_relics = new_relics
+	relics_changed.emit()
 
 # 🔹 Retourne le gain choisi par le joueur pour lancer le prestige automatique.
 func get_auto_prestige_ratio() -> float:
@@ -747,6 +821,18 @@ func get_luck_boost_at(percent: int) -> float:
 func get_secret_luck_boost() -> float:
 	return bonuses.secret_luck
 
+# 🔹 Multiplicateur de la chance de chaque type rare, d'après le réglage du joueur.
+func get_type_luck_boost() -> float:
+	return bonuses.type_luck
+
+# 🔹 Le même, si le joueur utilise percent % de ses bonus.
+func get_type_luck_boost_at(percent: int) -> float:
+	return 1.0 + (bonuses.full_type_luck - 1.0) * percent / 100.0
+
+# 🔹 Dit si le joueur peut régler la part de sa Type Luck qu'il utilise.
+func can_set_type_luck() -> bool:
+	return type_luck_percent >= 0
+
 # 🔹 Vitesse d'éclosion.
 func get_total_speed_boost() -> float:
 	return bonuses.speed
@@ -763,9 +849,17 @@ func get_coins_per_second() -> float:
 func get_gems_per_second() -> float:
 	return bonuses.gems_per_second
 
+# 🔹 Part des gains payée quand le jeu est fermé, entre 0 et 1. 0 : le joueur n'a pas encore cette amélioration.
+func get_offline_share() -> float:
+	return bonuses.offline_efficiency if bonuses.offline_seconds > 0 else 0.0
+
 # 🔹 Multiplicateur de toute la poussière gagnée.
 func get_dust_boost() -> float:
 	return bonuses.dust
+
+# 🔹 Multiplicateur des points donnés par un prestige.
+func get_prestige_boost() -> float:
+	return bonuses.get("prestige_points", 1.0)
 
 # 🔹 Nombre de pets à réunir pour une fusion.
 func get_fusion_cost() -> int:

@@ -69,6 +69,8 @@ var _restarts_at_ms: int = 0
 var _line_number: int = 0
 var _is_listening: bool = false
 var _is_pulsing: bool = false
+# Au menu principal, le joueur ne verrait pas une invitation.
+var _is_in_menu: bool = true
 var _line_answered_at_ms: int = 0
 
 
@@ -246,7 +248,7 @@ func hatch(egg_name: String, count: int, on_opened: Callable = Callable()) -> Di
 		if on_opened.is_valid():
 			on_opened.call({"pets": _group_by_egg(answer.pets, answer.get("secret_pets", [])), "dust": answer.get("dust", {})})
 	for i in range(MAX_HATCH_ATTEMPTS):
-		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch, on_done)
+		result = await _act("/v1/hatch", {"egg_name": egg_name, "count": count}, _apply_hatch.bind(egg_name), on_done)
 		if result.get("error", "") != "too_fast":
 			break
 		await get_tree().create_timer(GameConfig.hatch_cycle_seconds / DataManager.get_total_speed_boost()).timeout
@@ -335,9 +337,9 @@ func upgrade_relic(relic_id: String, to_max: bool) -> Dictionary:
 	return await _act("/v1/relics/upgrade", {"relic_id": relic_id, "to_max": true} if to_max else {"relic_id": relic_id},
 		func(answer): DataManager.set_relic_level(answer.relic_id, int(answer.level)))
 
-# 🔹 Échange les Coins et les pets normaux contre des points de prestige.
-func prestige() -> Dictionary:
-	return await _act("/v1/prestige", {}, Callable())
+# 🔹 Échange les Coins et les pets normaux contre des points de prestige. on_done : comme dans _act.
+func prestige(on_done: Callable = Callable()) -> Dictionary:
+	return await _act("/v1/prestige", {}, Callable(), on_done)
 
 # 🔹 Achète un node de l'arbre de prestige (étage, rang ; rang 0 : le mur de l'étage).
 func buy_prestige_node(place: Vector2i) -> Dictionary:
@@ -353,6 +355,16 @@ func set_comfort(comfort_id: String, is_on: bool) -> Dictionary:
 	return await _act("/v1/settings/comfort", {"comfort_id": comfort_id, "enabled": is_on},
 		func(answer): DataManager.set_comforts(answer.comforts))
 
+# 🔹 Choisit si l'arbre automatique prend dès que possible les nodes d'un effet, à tous les étages.
+func set_tree_choice(effect: String, is_wanted: bool) -> Dictionary:
+	return await _act("/v1/settings/tree", {"effect": effect, "wanted": is_wanted},
+		func(answer): DataManager.set_wanted_effects(answer.wanted_effects))
+
+# 🔹 Choisit si une relic s'achète toute seule.
+func set_relic_choice(relic_id: String, is_wanted: bool) -> Dictionary:
+	return await _act("/v1/settings/relic", {"relic_id": relic_id, "wanted": is_wanted},
+		func(answer): DataManager.set_wanted_relics(answer.wanted_relics))
+
 # 🔹 Réclame une récompense d'index.
 func claim_index_reward(egg_name: String, type_name: String) -> Dictionary:
 	return await _act("/v1/index/claim", {"egg_name": egg_name, "type_name": type_name}, _apply_index_reward)
@@ -364,6 +376,10 @@ func claim_achievement(achievement_id: String) -> Dictionary:
 # 🔹 Réclame les récompenses de tous les succès.
 func claim_all_achievements() -> Dictionary:
 	return await _act("/v1/achievements/claim-all", {}, _apply_claimed_tiers)
+
+# 🔹 Réclame les bonus de maîtrise d'un œuf, ou de tous (vide) : tous ses paliers atteints.
+func claim_mastery(egg_name: String) -> Dictionary:
+	return await _act("/v1/mastery/claim", {"egg_name": null if egg_name.is_empty() else egg_name}, _apply_claimed_mastery)
 
 # 🔹 Choisit le titre affiché par le joueur : {achievement_id, tier}, ou vide pour aucun.
 func set_title(title: Dictionary) -> Dictionary:
@@ -379,7 +395,7 @@ func mark_index_seen(pets: Dictionary):
 	DataManager.forget_new_discoveries(pets)
 	_end_turn()
 
-# 🔹 Remplace les filtres d'auto-delete d'un œuf (rareté -> liste de types).
+# 🔹 Remplace les filtres d'auto-delete d'un œuf (pet -> liste de types).
 func set_auto_delete_filters(egg_name: String, filters: Dictionary) -> Dictionary:
 	return await _act("/v1/settings/auto-delete", {"egg_name": egg_name, "filters": filters},
 		func(_answer): DataManager.auto_delete_filters[egg_name] = filters)
@@ -393,6 +409,11 @@ func set_offline_hatch_target(egg_name: String) -> Dictionary:
 func set_luck_percent(percent: int) -> Dictionary:
 	return await _act("/v1/settings/luck", {"percent": percent},
 		func(answer): DataManager.luck_percent = int(answer.luck_percent))
+
+# 🔹 Pareil pour ses bonus de Type Luck, la chance des types rares.
+func set_type_luck_percent(percent: int) -> Dictionary:
+	return await _act("/v1/settings/type-luck", {"percent": percent},
+		func(answer): DataManager.type_luck_percent = int(answer.type_luck_percent))
 
 # 🔹 Choisit le secret à traquer : son pity monte plus vite (vide : aucun).
 func set_hunted_secret(pet_name: String) -> Dictionary:
@@ -483,7 +504,7 @@ func _open_line():
 		return
 	_is_listening = true
 	while _is_playing and number == _line_number:
-		var answer = await _server.listen(DataManager.live_version)
+		var answer = await _server.listen(DataManager.live_version, _is_in_menu)
 		if not _is_playing or number != _line_number:
 			break
 		if answer.ok and not _is_config_outdated(answer):
@@ -495,6 +516,19 @@ func _open_line():
 			_beat()
 		await _wait_on_line(number)
 	_is_listening = false
+
+# 🔹 Retient si le joueur est au menu principal ou dans le jeu, et le dit tout de suite au serveur : les autres ne peuvent lui
+# proposer un trade que dans le jeu. Si ce signe se perd, les questions suivantes le lui apprennent en quelques secondes.
+func set_in_menu(is_in_menu: bool):
+	if is_in_menu == _is_in_menu:
+		return
+	_is_in_menu = is_in_menu
+	while _is_pulsing:
+		await get_tree().process_frame
+	if _is_playing and is_in_menu == _is_in_menu:
+		_is_pulsing = true
+		await _server.send_pulse(is_in_menu)
+		_is_pulsing = false
 
 # 🔹 Indique si le serveur ne répond plus sur la ligne pendant le compte à rebours d'un trade. Hors de là, il se tait jusqu'à 10 s.
 func is_line_silent() -> bool:
@@ -512,7 +546,7 @@ func _send_pulses():
 			await get_tree().process_frame
 			continue
 		is_first = false
-		if (await _server.send_pulse()).ok:
+		if (await _server.send_pulse(_is_in_menu)).ok:
 			_line_answered_at_ms = Time.get_ticks_msec()
 		await get_tree().create_timer(PULSE_SECONDS).timeout
 	_is_pulsing = false
@@ -528,14 +562,14 @@ func _wait_on_line(number: int):
 	while number == _line_number and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 
-# 🔹 Montre où en sont les invitations et le trade du joueur. Un trade qui vient de se faire a changé son inventaire.
+# 🔹 Montre où en sont les invitations et le trade du joueur. Recharge la partie si son inventaire n'est plus celui affiché.
 func _show_live(view: Dictionary):
 	var had_trade = not DataManager.trade.is_empty()
 	var notice = DataManager.set_live(view)
 	_send_pulses()
 	if notice.has("kind"):
 		DataManager.notify(TradeTexts.get_notice_text(notice))
-		if notice.kind == TradeTexts.DONE:
+		if notice.kind in TradeTexts.INVENTORY_CHANGED:
 			_refresh_state()
 	elif had_trade and DataManager.trade.is_empty():
 		DataManager.notify(tr(TradeTexts.INTERRUPTED))
@@ -553,13 +587,15 @@ func _refresh_state():
 # --- Réponses des Actions ---
 
 # 🔹 Ajoute les pets d'une ouverture, sauf ceux que le serveur a supprimés automatiquement (sans numéro), puis recopie ce que les conforts ont fait : fusions, équipe et relics.
-func _apply_hatch(answer: Dictionary):
+func _apply_hatch(answer: Dictionary, egg_name: String):
 	var added = {}
 	for pet in answer.pets:
 		if pet.pet_id != null:
 			added.get_or_add(pet.species, {}).get_or_add(pet.type, []).append(pet.pet_id)
 	DataManager.apply_inventory_change([], added, answer.get("secret_pets", []))
 	_apply_discoveries(answer)
+	if answer.has("opened"):
+		DataManager.opened_eggs[egg_name] = int(answer.opened)
 	if answer.has("fusion"):
 		_apply_fusion(answer.fusion)
 	if answer.has("team"):
@@ -610,6 +646,10 @@ func _apply_index_reward(answer: Dictionary):
 # 🔹 Note des paliers de succès comme réclamés.
 func _apply_claimed_tiers(answer: Dictionary):
 	DataManager.set_claimed_tiers(answer.claimed)
+
+# 🔹 Note des paliers de maîtrise comme réclamés.
+func _apply_claimed_mastery(answer: Dictionary):
+	DataManager.set_claimed_mastery(answer.claimed)
 
 # 🔹 Note les pets découverts et les récompenses d'index devenues prêtes.
 func _apply_discoveries(answer: Dictionary):
@@ -761,6 +801,7 @@ func _keep_progress(progress: Dictionary):
 	DataManager.set_progress(progress)
 	DataManager.set_rarest_pet(progress.rarest_pet)
 	DataManager.set_ready_tiers(progress.get("ready_achievements", {}))
+	DataManager.set_ready_mastery(progress.get("ready_mastery", {}))
 
 # 🔹 Chaque seconde : fait avancer les gains affichés, et envoie un signe de vie si le jeu n'a rien demandé depuis une minute.
 # Bien plus tôt si ces gains terminent un succès : le joueur n'attend pas pour réclamer sa récompense.

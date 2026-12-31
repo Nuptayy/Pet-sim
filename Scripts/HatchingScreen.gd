@@ -3,6 +3,7 @@ extends PanelContainer
 
 # --- Signaux ---
 signal hatch_requested(egg_name, count)
+signal auto_delete_requested(egg_name)
 
 # --- Constantes ---
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
@@ -40,7 +41,7 @@ func setup(hatching_logic_node: Node):
 		egg_panels.append(panel)
 		panel.hatch_requested.connect(_on_panel_hatch_requested)
 		panel.select_requested.connect(_on_egg_selected)
-		panel.auto_delete_requested.connect(auto_delete_menu.open_for_egg)
+		panel.auto_delete_requested.connect(auto_delete_requested.emit)
 		panel.offline_target_requested.connect(_on_offline_target_requested)
 		panel.hunt_requested.connect(_on_hunt_requested)
 	_update_all_offline_targets()

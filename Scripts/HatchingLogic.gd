@@ -21,6 +21,8 @@ const REVEAL_SHARE = 0.25
 const END_PAUSE_SHARE = 0.25
 const POP_GROW_DURATION = 0.18
 const POP_SHRINK_DURATION = 0.22
+# Largeur que garde le carré de l'effet Glitch au plus fort du « pop » : au-delà de 0.74, il passerait sur les voisins.
+const POP_EFFECT_WIDTH = 0.7
 const LABEL_FONT_SIZE = 48
 const LABEL_OUTLINE_SIZE = 14
 const LABEL_PIXELS_PER_EGG = 300.0
@@ -47,7 +49,8 @@ var _auto_session: Dictionary = {}
 var _requested_hatch: Dictionary = {}
 # Une ouverture est demandée au serveur, qui n'a pas encore répondu.
 var is_waiting_for_eggs: bool = false
-var _is_prestiging: bool = false
+# Le prestige automatique est demandé au serveur, et la partie qu'il change n'est pas encore rechargée.
+var is_prestiging: bool = false
 
 # --- Références Externes (fournies par main.gd) ---
 var camera: Camera3D
@@ -178,17 +181,17 @@ func resume_auto_session(session: Dictionary, is_running: bool):
 
 # 🔹 Fait le prestige automatique s'il est prêt, puis l'annonce. Jamais pendant une ouverture : le serveur le refuserait.
 func prestige_if_ready():
-	if is_hatching or _is_prestiging or not DataManager.is_auto_prestige_ready():
+	if is_hatching or is_prestiging or not DataManager.is_auto_prestige_ready():
 		return
-	_is_prestiging = true
-	var result = await Backend.prestige()
-	_is_prestiging = false
+	is_prestiging = true
+	# Comme une ouverture, il entre tout de suite dans la session : le joueur peut l'arrêter pendant la réponse.
+	var result = await Backend.prestige(_add_prestige_to_auto_session if auto_hatch_enabled else Callable())
+	is_prestiging = false
 	if not result.ok:
 		return
-	DataManager.notify(tr("Auto prestige: + %s") % TreeTexts.format_points(int(result.points)))
-	if auto_hatch_enabled:
-		_auto_session.prestiges += 1
-		_auto_session.points += int(result.points)
+	DataManager.notify(Dust.add_line(tr("Auto prestige: + %s") % TreeTexts.format_points(int(result.points)), result.dust))
+	if not result.get("nodes", []).is_empty():
+		DataManager.notify(TreeTexts.get_auto_purchase_text(result.nodes.size()))
 
 # 🔹 Choisit l'œuf suivant de l'auto-hatch : toujours celui du joueur, sauf avec le prestige automatique, qui vide les Coins. C'est
 # alors le plus cher dont il peut payer une ouverture complète, sans dépasser le sien, ou à défaut le moins cher.
@@ -222,6 +225,12 @@ func _add_to_auto_session(result: Dictionary):
 		var kind_key = DataManager.get_kind_key(pet.base_name, pet.type.name)
 		var group = _auto_session.groups.get_or_add(kind_key, {"key": kind_key, "data": pet, "count": 0})
 		group.count += pet.count
+
+# 🔹 Compte un prestige automatique : ses points, et la poussière des pets qu'il a pris.
+func _add_prestige_to_auto_session(result: Dictionary):
+	_auto_session.prestiges += 1
+	_auto_session.points += int(result.points)
+	Dust.add(_auto_session.dust, result.dust)
 
 # 🔹 Résume la session pour le joueur, avec les sortes de pets gardées de la meilleure à la moins bonne.
 func _create_auto_hatch_recap() -> Dictionary:
@@ -307,7 +316,7 @@ func _reveal_pet(holder_node: Node3D, pet_data: Dictionary, safe_speed: float):
 	var pet_label = GameConfig.get_pet_label(pet_data.base_name, pet_data.type.name)
 	if not pet_data.numbers.is_empty():
 		pet_label += " " + SecretCopy.get_numbers_text(pet_data.numbers)
-		DataManager.notify(tr("Secret found: %s!") % pet_label)
+		DataManager.notify(tr("%s found: %s!") % [GameConfig.get_pet_rarity(pet_data.base_name), pet_label])
 	_add_label(holder_node, pet_label, -LABEL_DISTANCE_RATIO, Color.WHITE)
 	var is_critical = pet_data.count > 1
 	var is_mega_critical = pet_data.count > 2
@@ -340,15 +349,20 @@ func _add_label(holder_node: Node3D, text: String, height_ratio: float, color: C
 	label.position = Vector3(0, _egg_local_size * height_ratio, 0)
 	label.global_rotation = camera.global_rotation
 
-# 🔹 Joue un "pop" dont l'intensité dépend de la rareté du type et la durée de la vitesse d'éclosion.
+# 🔹 Joue un "pop" dont l'intensité dépend de la rareté du type et la durée de la vitesse d'éclosion. Le carré de l'effet Glitch,
+# plus large que son pet, se resserre pendant que le pet grandit.
 func _play_pop_animation(pet_node: Node3D, type_order: int, safe_speed: float):
-	var base_scale = pet_node.scale
-	var peak_scale = base_scale * POP_SCALE_BY_ORDER[clampi(type_order, 0, POP_SCALE_BY_ORDER.size() - 1)]
+	var peak_scale = pet_node.scale * POP_SCALE_BY_ORDER[clampi(type_order, 0, POP_SCALE_BY_ORDER.size() - 1)]
 	var grow_time = POP_GROW_DURATION / safe_speed
 	var shrink_time = POP_SHRINK_DURATION / safe_speed
-	var scale_tween = create_tween()
-	scale_tween.tween_property(pet_node, "scale", peak_scale, grow_time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	scale_tween.tween_property(pet_node, "scale", base_scale, shrink_time).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_ELASTIC)
+	var changes = [[pet_node, "scale", pet_node.scale, peak_scale]]
+	var square = pet_node.find_child(PetVisuals.EFFECT_SQUARE_NAME, true, false)
+	if square != null:
+		changes.append([square.mesh, "size:x", square.mesh.size.x, square.mesh.size.x * POP_EFFECT_WIDTH])
+	for change in changes:
+		var tween = create_tween()
+		tween.tween_property(change[0], change[1], change[3], grow_time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+		tween.tween_property(change[0], change[1], change[2], shrink_time).set_ease(Tween.EASE_IN_OUT).set_trans(Tween.TRANS_ELASTIC)
 	if type_order >= 2:
 		var spin_tween = create_tween()
 		spin_tween.tween_property(pet_node, "rotation:y", pet_node.rotation.y + TAU, grow_time + shrink_time).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUINT)

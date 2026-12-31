@@ -11,7 +11,8 @@ const OtherPets = preload("res://Scripts/OtherPets.gd")
 const ROW_SCENE = preload("res://Scenes/PlayerRow.tscn")
 const ONLINE_LIST = "online"
 const ONLINE_DESCRIPTION = "Players who have the game open right now"
-# Le serveur recalcule ses classements au plus toutes les 30 secondes. La liste des connectés suit les arrivées et les départs.
+# Le serveur recalcule ses classements au plus toutes les 30 secondes. La liste des connectés suit les arrivées et les départs, et
+# un profil ouvert suit le même rythme.
 const REFRESH_INTERVAL = 30.0
 const ONLINE_REFRESH_INTERVAL = 5.0
 # Plus court qu'une seconde : le compte à rebours n'en saute aucune.
@@ -26,6 +27,9 @@ const PROFILE_ERROR = "Couldn't open this profile, try again later."
 var _shown_list: String = ""
 var _shown_answer: Dictionary = {}
 var _is_opening_profile: bool = false
+var _is_refreshing_profile: bool = false
+# Le profil ouvert a pris le tour de la liste : elle se recharge dès qu'il se ferme.
+var _is_list_late: bool = false
 var _refresh_timer: Timer
 # Heure de la remise à zéro du classement ouvert, sur l'horloge du jeu ; 0 : il n'est jamais remis à zéro.
 var _resets_at_ms: int = 0
@@ -40,6 +44,7 @@ func _ready():
 	%SearchEdit.text_submitted.connect(func(_text): _search())
 	%MyProfileButton.pressed.connect(_open_my_profile)
 	%PlayerProfile.index_requested.connect(func(pseudo, index): index_requested.emit(pseudo, index))
+	%PlayerProfile.visibility_changed.connect(_on_profile_toggled)
 	var group = ButtonGroup.new()
 	for leaderboard_id in GameConfig.leaderboards:
 		_add_list_button(group, leaderboard_id, GameConfig.leaderboards[leaderboard_id].name)
@@ -74,11 +79,18 @@ func _on_list_chosen(is_pressed: bool, list_id: String):
 	if not is_pressed:
 		return
 	_shown_list = list_id
-	_refresh_timer.start(ONLINE_REFRESH_INTERVAL if list_id == ONLINE_LIST else REFRESH_INTERVAL)
+	_start_refresh_timer()
 	_clear_list()
 	%DescriptionLabel.text = ONLINE_DESCRIPTION if list_id == ONLINE_LIST else GameConfig.leaderboards[list_id].description
 	%StatusLabel.text = "One moment..."
 	_refresh()
+
+# 🔹 Un profil s'est ouvert par-dessus la liste, ou s'est fermé : il se rafraîchit à sa place, et elle se recharge à son retour si elle
+# a attendu. Sinon, regarder vite beaucoup de profils redemanderait la liste à chaque fois, et le serveur finirait par refuser.
+func _on_profile_toggled():
+	_start_refresh_timer()
+	if _is_list_late:
+		_refresh()
 
 
 # --- Listes ---
@@ -92,10 +104,18 @@ func _add_list_button(group: ButtonGroup, list_id: String, text: String):
 	button.toggled.connect(_on_list_chosen.bind(list_id))
 	%ListButtons.add_child(button)
 
-# 🔹 Demande la liste ouverte au serveur, si le menu est visible. Une réponse arrivée après un changement de liste est ignorée, et
-# une réponse identique ne refait pas les lignes sous la souris du joueur.
+# 🔹 Attend le prochain rafraîchissement, au rythme de ce qui est devant : un profil, ou la liste ouverte.
+func _start_refresh_timer():
+	_refresh_timer.start(ONLINE_REFRESH_INTERVAL if %PlayerProfile.visible or _shown_list == ONLINE_LIST else REFRESH_INTERVAL)
+
+# 🔹 Demande la liste ouverte au serveur, si le menu est visible, ou le profil ouvert devant elle. Une réponse arrivée après un
+# changement de liste est ignorée, et une réponse identique ne refait pas les lignes sous la souris du joueur.
 func _refresh():
 	if not is_visible_in_tree():
+		return
+	_is_list_late = %PlayerProfile.visible
+	if _is_list_late:
+		_refresh_profile()
 		return
 	var list_id = _shown_list
 	var answer = await _request_list(list_id)
@@ -220,3 +240,20 @@ func _open_profile(pseudo: String):
 		%PlayerProfile.open(answer.profile)
 	else:
 		DataManager.notify(tr(PROFILE_ERRORS.get(answer.error, PROFILE_ERROR)))
+
+# 🔹 Met à jour le profil ouvert. S'il ne peut plus se montrer (mode privé, compte supprimé), le ferme et dit pourquoi ; après une
+# simple panne, garde les derniers chiffres reçus. Une seule demande à la fois, même si le serveur ne répond plus.
+func _refresh_profile():
+	if _is_refreshing_profile:
+		return
+	_is_refreshing_profile = true
+	var pseudo = %PlayerProfile.get_pseudo()
+	var answer = await Backend.get_player_profile(pseudo)
+	_is_refreshing_profile = false
+	if not %PlayerProfile.is_visible_in_tree() or %PlayerProfile.get_pseudo() != pseudo:
+		return
+	if answer.ok:
+		%PlayerProfile.update(answer.profile)
+	elif PROFILE_ERRORS.has(answer.error):
+		%PlayerProfile.hide()
+		DataManager.notify(tr(PROFILE_ERRORS[answer.error]))

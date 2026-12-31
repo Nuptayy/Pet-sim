@@ -6,9 +6,9 @@ const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
 const OtherPets = preload("res://Scripts/OtherPets.gd")
 const SecretCopy = preload("res://Scripts/SecretCopy.gd")
-const SECRET_BORDER_WIDTH = 2
-# Largeur de la case dans un profil : cinq par ligne. Un nom trop long passe à la ligne.
-const OTHER_PLAYER_WIDTH = 160.0
+const BORDER_WIDTH = 2
+# Largeur du nom dans un profil : cinq cases par ligne. Un nom trop long passe à la ligne.
+const OTHER_PLAYER_WIDTH = 148.0
 
 # --- Références aux Nœuds ---
 @onready var pet_name_label: Label = %PetNameLabel
@@ -42,15 +42,16 @@ func setup_hidden_secret(pet_name: String):
 	pet_name_label.text = OtherPets.get_label(pet_name, GameConfig.BASE_TYPE)
 	icon_rect.texture = OtherPets.get_icon(pet_name, GameConfig.BASE_TYPE)
 
-# 🔹 Entoure la case d'un pet secret et la marque d'un tampon : il ne compte pas pour finir l'œuf.
-func mark_as_secret():
-	var color = GameConfig.get_secret_color()
+# 🔹 Entoure la case de la couleur de la rareté du pet. Un secret porte aussi un tampon : il ne compte pas pour finir l'œuf.
+func show_rarity(pet_name: String):
+	var rarity_name = GameConfig.get_pet_rarity(pet_name)
 	var style = get_theme_stylebox("panel").duplicate()
 	if style is StyleBoxFlat:
-		style.border_color = color
-		style.set_border_width_all(SECRET_BORDER_WIDTH)
+		style.border_color = SlotBadges.get_frame_color(rarity_name)
+		style.set_border_width_all(BORDER_WIDTH)
 		add_theme_stylebox_override("panel", style)
-	SlotBadges.add_secret_stamp(self, color)
+	if GameConfig.is_secret_pet(pet_name):
+		SlotBadges.add_rarity_stamp(self, rarity_name)
 
 # 🔹 Affiche ou retire le badge d'un pet que le joueur n'a pas encore vu dans l'index.
 func set_new_badge(is_shown: bool):

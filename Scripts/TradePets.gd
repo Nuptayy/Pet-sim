@@ -84,14 +84,11 @@ static func get_description(pet: Dictionary) -> String:
 
 # --- Méthodes Internes ---
 
-# 🔹 Trie des groupes du plus rare au moins rare. Les exemplaires d'un même secret se suivent dans l'ordre de leurs numéros.
+# 🔹 Trie des groupes du plus rare au moins rare. Les exemplaires d'un même secret se suivent dans l'ordre de leurs numéros. Le rang
+# de chaque groupe est calculé une seule fois : chercher la chance d'une espèce à chaque comparaison figeait le jeu.
 static func _sort(groups: Array) -> Array:
-	groups.sort_custom(func(a, b):
-		var chances = [GameConfig.get_combined_chance(a.data), GameConfig.get_combined_chance(b.data)]
-		if chances[0] != chances[1]:
-			return chances[0] < chances[1]
-		var names = [GameConfig.get_pet_label(a.data.base_name, a.data.type.name), GameConfig.get_pet_label(b.data.base_name, b.data.type.name)]
-		if names[0] != names[1]:
-			return names[0] < names[1]
-		return a.data.copy.get("number", 0) < b.data.copy.get("number", 0))
+	for group in groups:
+		var pet = group.data
+		group.rank = [GameConfig.get_combined_chance(pet), GameConfig.get_pet_label(pet.base_name, pet.type.name), pet.copy.get("number", 0)]
+	groups.sort_custom(func(a, b): return a.rank < b.rank)
 	return groups

@@ -7,6 +7,7 @@ signal prestige_tree_requested
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Dust = preload("res://Scripts/Dust.gd")
 const TreeTexts = preload("res://Scripts/TreeTexts.gd")
 const FIRST_PRESTIGE_HINT = "Spend your points in the Prestige Tree, at the top right of the Gem Tree."
 
@@ -36,7 +37,7 @@ func _on_visibility_changed():
 		_refresh()
 		%CloseButton.grab_focus(true)
 
-# 🔹 Fait le prestige, ferme la fenêtre et annonce les points reçus. La première fois, dit où les dépenser.
+# 🔹 Fait le prestige, ferme la fenêtre et annonce les points et la poussière reçus. La première fois, dit où les dépenser.
 func _do_prestige():
 	if _is_waiting:
 		return
@@ -48,7 +49,9 @@ func _do_prestige():
 	if not result.ok:
 		return
 	hide()
-	DataManager.notify(tr("Prestige: + %s!") % TreeTexts.format_points(int(result.points)))
+	DataManager.notify(Dust.add_line(tr("Prestige: + %s!") % TreeTexts.format_points(int(result.points)), result.dust))
+	if not result.get("nodes", []).is_empty():
+		DataManager.notify(TreeTexts.get_auto_purchase_text(result.nodes.size()))
 	if DataManager.prestiges == 1:
 		DataManager.notify(tr(FIRST_PRESTIGE_HINT))
 
@@ -62,7 +65,7 @@ func _refresh():
 	var points = DataManager.get_pending_points()
 	%PointsLabel.text = "+ %s" % TreeTexts.format_points(points)
 	%NextPointLabel.text = tr("Next point at %s Coins earned since your last rebirth (you're at %s)") % [
-		NumberFormat.format_short(_get_next_point_coins(points)), NumberFormat.format_short(DataManager.cycle_coins)
+		NumberFormat.format_short(DataManager.get_next_point_coins()), NumberFormat.format_short(DataManager.cycle_coins)
 	]
 	var kept_pets = int(DataManager.bonuses.kept_pets)
 	var keeps_all_pets = DataManager.bonuses.get("keeps_all_pets", false)
@@ -78,7 +81,3 @@ func _refresh():
 	%KeptTreeLabel.visible = DataManager.prestiges > 0
 	%PrestigeTreeButton.visible = DataManager.prestiges > 0
 	%PrestigeButton.disabled = points == 0 or _is_waiting
-
-# 🔹 Retourne les Coins qui donneront un point de plus.
-func _get_next_point_coins(pending_points: int) -> float:
-	return GameConfig.get_prestige_coins(DataManager.received_points + pending_points + 1)

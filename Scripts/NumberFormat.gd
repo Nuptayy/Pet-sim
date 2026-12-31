@@ -18,11 +18,12 @@ const SUFFIXES = [
 static func format_compact(value: float) -> String:
 	return format_exact(value) if value < 1e6 else _with_suffix(value, 2)
 
-# 🔹 Formate un nombre en court, sans zéro inutile (950, 1.25K, 10M), arrondi vers le bas : un objectif pas encore atteint ne le paraît jamais.
+# 🔹 Formate un nombre en court, sans zéro inutile (950, 1.25K, 10M), arrondi vers le bas : un objectif pas encore atteint ne le paraît
+# jamais. Le tout petit ajout rend ce que la division perd : sans lui, 1e28 s'écrit 9.99Oc.
 static func format_short(value: float) -> String:
 	for suffix in SUFFIXES:
 		if value >= suffix[0]:
-			return _trim_zeros(floorf(value / (suffix[0] / 100.0)) / 100.0) + suffix[1]
+			return _trim_zeros(floorf(value / (suffix[0] / 100.0) + 1e-11) / 100.0) + suffix[1]
 	return str(int(value))
 
 # 🔹 Formate un compte exact, par groupes de trois chiffres (1,234,567 ; en français, 1 234 567), ou en court à partir d'un milliard.

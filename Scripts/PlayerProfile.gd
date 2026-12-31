@@ -16,6 +16,7 @@ const MAX_TEAM_ROWS = 3
 # --- État ---
 var _pseudo: String
 var _index: Dictionary = {}
+var _shown_team: Array = []
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -33,11 +34,22 @@ func _ready():
 # 🔹 Affiche le profil d'un joueur envoyé par le serveur, et prend le clavier (sans montrer de contour).
 func open(profile: Dictionary):
 	_pseudo = profile.pseudo
+	%ProfilePseudoLabel.text = _pseudo
+	PetVisuals.clear_children(%TeamPets)
+	update(profile)
+	show()
+	%CloseProfileButton.grab_focus(true)
+
+# 🔹 Retourne le pseudo du joueur montré.
+func get_pseudo() -> String:
+	return _pseudo
+
+# 🔹 Montre les chiffres reçus du serveur, sans rien prendre au clavier : le profil est peut-être déjà ouvert.
+func update(profile: Dictionary):
 	_index = {"pets": {}, "rewards": profile.index_rewards}
 	for pet_name in profile.discoveries:
 		for type_name in profile.discoveries[pet_name]:
 			_index.pets.get_or_add(pet_name, {})[type_name] = true
-	%ProfilePseudoLabel.text = _pseudo
 	%OnlineLabel.visible = profile.online
 	%ProfileTitleLabel.text = GameConfig.get_title_text(profile.title)
 	%ProfileTitleLabel.visible = not %ProfileTitleLabel.text.is_empty()
@@ -46,8 +58,6 @@ func open(profile: Dictionary):
 	_update_trade_button()
 	_show_stats(profile)
 	_show_team(profile)
-	show()
-	%CloseProfileButton.grab_focus(true)
 
 
 # --- Méthodes Internes ---
@@ -75,9 +85,12 @@ func _get_pet_text(pet: Array) -> String:
 	var pet_data = {"base_name": pet[0], "type": GameConfig.get_type_by_name(pet[1])}
 	return "%s, %s" % [OtherPets.get_label(pet[0], pet[1]), NumberFormat.format_chance(GameConfig.get_combined_chance(pet_data))]
 
-# 🔹 Affiche les pets équipés.
+# 🔹 Affiche les pets équipés. La même équipe ne refait pas les cases sous la souris.
 func _show_team(profile: Dictionary):
 	%TeamTitleLabel.text = tr("Team (%d / %d)") % [profile.team.size(), int(profile.team_size)]
+	if profile.team == _shown_team and %TeamPets.get_child_count() == _shown_team.size():
+		return
+	_shown_team = profile.team
 	PetVisuals.clear_children(%TeamPets)
 	var cell_width = 0.0
 	for pet in profile.team:

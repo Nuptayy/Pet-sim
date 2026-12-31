@@ -5,6 +5,7 @@ extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
 const NumberFormat = preload("res://Scripts/NumberFormat.gd")
+const Dust = preload("res://Scripts/Dust.gd")
 const PetVisuals = preload("res://Scripts/PetVisuals.gd")
 const TreeTexts = preload("res://Scripts/TreeTexts.gd")
 const TreeNode = preload("res://Scripts/TreeNode.gd")
@@ -14,6 +15,9 @@ const CELL_SIZE = Vector2(170, 132)
 const WALL_WIDTH = 330.0
 # Place du rebirth : aucun étage n'a ce numéro.
 const REBIRTH_PLACE = Vector2i.ZERO
+# Conseil du bas de l'écran, sans puis avec l'arbre automatique.
+const HINT = "Double-click a node to buy it: it's yours until your next rebirth. Tip: get all the Coins nodes, they speed you up the most."
+const AUTO_HINT = "Tick a node to buy it first: it counts for all the nodes of its kind, in the whole tree. Double-click a node to buy it yourself."
 
 # --- État ---
 var _nodes: Dictionary = {}
@@ -69,6 +73,12 @@ func _on_purchase_requested():
 func _on_comfort_toggled(is_on: bool, comfort_id: String):
 	_run(Backend.set_comfort.bind(comfort_id, is_on))
 
+# 🔹 Coche ou décoche les nodes du même effet pour l'arbre automatique, et montre la fiche de celui-ci : elle dit ce que ça change.
+func _on_auto_box_pressed(place: Vector2i):
+	_selected_place = place
+	var effect = GameConfig.get_prestige_node(place.x, place.y).effect
+	_run(Backend.set_tree_choice.bind(effect, not effect in DataManager.wanted_effects))
+
 # 🔹 Retient à partir de quel gain le prestige automatique part, sur ce PC.
 func _on_auto_prestige_ratio_selected(index: int):
 	SaveManager.update_setting("gameplay/auto_prestige_ratio", DataManager.AUTO_PRESTIGE_RATIOS[index])
@@ -88,7 +98,7 @@ func _ask_rebirth_confirmation():
 	dialog.canceled.connect(dialog.queue_free)
 	dialog.popup_centered()
 
-# 🔹 Fait le rebirth, puis annonce ce qu'il débloque. L'arbre se reconstruit avec un étage de plus, vu d'en bas.
+# 🔹 Fait le rebirth, puis annonce ce qu'il débloque et la poussière des pets perdus. L'arbre se reconstruit avec un étage de plus, vu d'en bas.
 func _do_rebirth():
 	var unlocks = _get_rebirth_unlocks()
 	var result = await _run(Backend.rebirth)
@@ -96,7 +106,7 @@ func _do_rebirth():
 		return
 	_selected_place = DataManager.FIRST_PRESTIGE_NODE
 	_refresh()
-	DataManager.notify(tr("Rebirth %d!\n%s") % [DataManager.rebirths, ", ".join(unlocks)])
+	DataManager.notify(Dust.add_line(tr("Rebirth %d!\n%s") % [DataManager.rebirths, ", ".join(unlocks)], result.dust))
 	await get_tree().process_frame
 	_scroll_to_last_open_floor()
 
@@ -116,7 +126,7 @@ func _get_rebirth_unlocks() -> Array:
 			unlocks.append(egg_def.name)
 	var next_floor = GameConfig.prestige.start_floors + rebirth_number
 	if next_floor <= GameConfig.prestige.floors.size():
-		unlocks.append(tr("Floor %d of the tree") % next_floor)
+		unlocks.append(tr("Tier %d of the tree") % (next_floor - 1))
 	if rebirth_number <= GameConfig.rebirth.comforts.size():
 		unlocks.append(tr(TreeTexts.COMFORTS.get(GameConfig.rebirth.comforts[rebirth_number - 1], [TreeTexts.HIDDEN_NAME])[0]))
 	for gift in GameConfig.rebirth.gifts:
@@ -216,6 +226,7 @@ func _add_row(places: Array, y: float):
 		node.position = Vector2(center_x - node.custom_minimum_size.x / 2.0, y + (CELL_SIZE.y - node.custom_minimum_size.y) / 2.0)
 		node.pressed.connect(_select.bind(places[i]))
 		node.purchase_requested.connect(_on_purchase_requested)
+		node.auto_box_pressed.connect(_on_auto_box_pressed.bind(places[i]))
 		_nodes[places[i]] = node
 
 # 🔹 Relie deux lignes : un tronc à toute la ligne, sinon chaque node à celui de la même colonne.
@@ -259,6 +270,7 @@ func _refresh():
 		_build()
 	%PointsLabel.text = TreeTexts.format_points(DataManager.prestige_points)
 	%RebirthsLabel.text = tr("Rebirths: %d / %d") % [DataManager.rebirths, GameConfig.rebirth.costs.size()]
+	%HintLabel.text = AUTO_HINT if DataManager.is_tree_automatic() else HINT
 	for place in _nodes:
 		_refresh_node(place)
 	_refresh_details()
@@ -272,7 +284,7 @@ func _refresh_node(place: Vector2i):
 	if place == REBIRTH_PLACE:
 		var rebirth_cost = DataManager.get_rebirth_cost()
 		var rebirth_state = TreeNode.find_state(false, DataManager.can_rebirth(), DataManager.prestige_points >= rebirth_cost)
-		node.show_content(rebirth_state, TreeTexts.get_icon("rebirth"), "Rebirth %d" % (DataManager.rebirths + 1), TreeTexts.format_points(rebirth_cost))
+		node.show_content(rebirth_state, TreeTexts.get_icon("rebirth"), "Rebirth %d" % (DataManager.rebirths + 1), _get_price_text(place, rebirth_cost))
 		return
 	var node_def = GameConfig.get_prestige_node(place.x, place.y)
 	var is_bought = DataManager.prestige_nodes.has(place)
@@ -281,8 +293,21 @@ func _refresh_node(place: Vector2i):
 		state = TreeNode.State.HIDDEN
 	var title = TreeTexts.get_effect_name(node_def)
 	if place.y == 0:
-		title = tr("Gate %d: %s") % [place.x, title]
-	node.show_content(state, TreeTexts.get_icon(node_def.effect), title, "Bought" if is_bought else TreeTexts.format_points(int(node_def.cost)))
+		title = tr("Tier %d: %s") % [place.x - 1, title]
+	node.show_content(state, TreeTexts.get_icon(node_def.effect), title, "Bought" if is_bought else _get_price_text(place, int(node_def.cost)))
+	node.show_auto_box(DataManager.is_tree_automatic() and place.y > 0 and _is_revealed(place), node_def.effect in DataManager.wanted_effects, TreeTexts.AUTO_BOX_TOOLTIP)
+
+# 🔹 Écrit le prix d'un node. Un mur ou un rebirth qui attend encore des nodes dit aussi combien, et combien le joueur en a.
+func _get_price_text(place: Vector2i, cost: int) -> String:
+	var price = TreeTexts.format_points(cost)
+	if place.y > 0 or DataManager.is_floor_done(_get_floor_below(place)):
+		return price
+	var needed_nodes = GameConfig.prestige.nodes_per_gate
+	return tr("%s, after %d nodes (%d / %d)") % [price, needed_nodes, DataManager.count_floor_nodes(_get_floor_below(place)), needed_nodes]
+
+# 🔹 Retourne l'étage juste en dessous d'un mur, ou du rebirth.
+func _get_floor_below(place: Vector2i) -> int:
+	return DataManager.get_reachable_floors() if place == REBIRTH_PLACE else place.x - 1
 
 # 🔹 Un mur se révèle quand l'étage d'avant est ouvert, et les nodes d'un étage quand son mur est acheté.
 func _is_revealed(place: Vector2i) -> bool:
@@ -302,7 +327,9 @@ func _refresh_details():
 		return
 	var node_def = GameConfig.get_prestige_node(_selected_place.x, _selected_place.y)
 	var title = TreeTexts.get_effect_name(node_def)
-	var status = tr("Gate of floor %d: it opens %d nodes") % [_selected_place.x, GameConfig.prestige.floors[_selected_place.x - 1].size() - 1] if _selected_place.y == 0 else ""
+	var status = TreeTexts.get_auto_text(_selected_place)
+	if _selected_place.y == 0:
+		status = (tr("Tier %d: it opens the %d nodes above") % [_selected_place.x - 1, GameConfig.prestige.floors[_selected_place.x - 1].size() - 1] + "\n" + status).strip_edges()
 	%Details.show_node(TreeTexts.get_icon(node_def.effect), title, TreeTexts.get_effect_description(node_def), status, _get_requirement_text(_selected_place))
 	if DataManager.prestige_nodes.has(_selected_place):
 		%Details.show_purchase("Bought", false)
@@ -320,8 +347,8 @@ func _get_requirement_text(place: Vector2i) -> String:
 		return ""
 	if place.y > 0:
 		return tr("Buy the first node first, at the very bottom")
-	var low_floor = DataManager.get_reachable_floors() if is_rebirth else place.x - 1
-	return tr("You need %d nodes on floor %d (you have %d)") % [GameConfig.prestige.nodes_per_gate, low_floor, DataManager.count_floor_nodes(low_floor)]
+	var low_floor = _get_floor_below(place)
+	return tr("First, get %d of the %d nodes right below (you have %d)") % [GameConfig.prestige.nodes_per_gate, GameConfig.prestige.floors[low_floor - 1].size() - 1, DataManager.count_floor_nodes(low_floor)]
 
 # 🔹 Relie les nodes en angles droits, de la couleur de celui du haut. Vers un mur encore fermé, seuls les liens des nodes achetés
 # sont dorés : on voit ce qu'il manque.

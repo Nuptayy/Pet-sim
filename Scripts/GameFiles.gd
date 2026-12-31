@@ -9,8 +9,12 @@ const GAME_NAME = "Egg Opening Simulator"
 const VERSION_FILE = "version.txt"
 const LOCK_PATH = "user://jeu-ouvert.lock"
 const NEW_SUFFIX = ".new"
+const READY_SUFFIX = ".ready.new"
 const OLD_SUFFIX = ".old"
 const COPY_BYTES = 4 * 1024 * 1024
+# Un antivirus peut tenir quelques secondes un fichier qui vient d'être écrit : le temps d'insister avant de renoncer à le mettre en place.
+const REPLACE_TIMEOUT_MS = 30000
+const REPLACE_WAIT_SECONDS = 0.25
 # Option donnée au jeu relancé après une mise à jour, avec la version installée.
 const UPDATED_OPTION = "--updated="
 # Godot colle le jeu à la fin de l'exe : le jeu, sa taille (8 octets), puis « GDPC ».
@@ -88,7 +92,7 @@ static func install(version: String) -> bool:
 	DirAccess.make_dir_recursive_absolute(exe_path.get_base_dir())
 	if not split(OS.get_executable_path(), get_new_path(exe_path), get_new_path(pack_path)):
 		return false
-	if not put_in_place([exe_path, pack_path], version):
+	if not await replace_files([exe_path, pack_path], version):
 		return false
 	_create_shortcut(exe_path)
 	return true
@@ -114,14 +118,28 @@ static func get_updated_version() -> String:
 static func get_new_path(path: String) -> String:
 	return path + NEW_SUFFIX
 
+# 🔹 Met les nouveaux fichiers en place, en insistant si l'un d'eux est tenu. Entre deux essais, l'ancien jeu est à sa place : le joueur
+# peut quitter à tout moment.
+static func replace_files(paths: Array[String], version: String) -> bool:
+	var deadline = Time.get_ticks_msec() + REPLACE_TIMEOUT_MS
+	while not put_in_place(paths, version):
+		if Time.get_ticks_msec() > deadline:
+			return false
+		await Engine.get_main_loop().create_timer(REPLACE_WAIT_SECONDS).timeout
+	return true
+
 # 🔹 Met les nouveaux fichiers à la place des anciens et note leur version. Windows refuse d'écraser un exe en marche,
 # mais accepte de le renommer. En cas d'échec, tout est remis comme avant et la fonction retourne false.
 static func put_in_place(paths: Array[String], version: String) -> bool:
-	var moves = []
-	for path in paths:
-		if FileAccess.file_exists(path):
-			moves.append([path, path + OLD_SUFFIX])
-		moves.append([get_new_path(path), path])
+	# Les nouveaux fichiers bougent d'abord sur place : si un antivirus en tient un, l'ancien jeu n'est pas touché. S'il l'a pris
+	# juste après, le fichier a gardé son deuxième nom : il reprend alors le premier.
+	var moves = paths.map(func(path):
+		var names = [get_new_path(path), path + READY_SUFFIX]
+		return names if FileAccess.file_exists(names[0]) else [names[1], names[0]])
+	for i in range(paths.size()):
+		if FileAccess.file_exists(paths[i]):
+			moves.append([paths[i], paths[i] + OLD_SUFFIX])
+		moves.append([moves[i][1], paths[i]])
 	for i in range(moves.size()):
 		if DirAccess.rename_absolute(moves[i][0], moves[i][1]) != OK:
 			for j in range(i - 1, -1, -1):
@@ -161,7 +179,10 @@ static func split(full_path: String, engine_path: String, pack_path: String) -> 
 	if pack.is_empty():
 		return false
 	var source = FileAccess.open(full_path, FileAccess.READ)
-	return _copy_part(source, 0, pack.start, engine_path) and _clear_pack_section(engine_path) and _copy_part(source, pack.start, pack.size, pack_path)
+	# Le moteur reste ouvert jusqu'à la fin : refermé puis rouvert, un antivirus pourrait le prendre entre les deux.
+	var engine = FileAccess.open(engine_path, FileAccess.WRITE_READ)
+	var game = FileAccess.open(pack_path, FileAccess.WRITE)
+	return _copy_part(source, 0, pack.start, engine) and _clear_pack_section(engine) and _copy_part(source, pack.start, pack.size, game)
 
 # 🔹 Retourne la version de Godot dont un jeu (.pck) a besoin, écrite au début du fichier.
 static func read_engine_version(pack_path: String) -> String:
@@ -184,8 +205,7 @@ static func _is_exported() -> bool:
 	return OS.has_feature("template") and OS.get_name() == "Windows"
 
 # 🔹 Copie une partie d'un fichier dans un autre.
-static func _copy_part(source: FileAccess, start: int, size: int, path: String) -> bool:
-	var target = FileAccess.open(path, FileAccess.WRITE)
+static func _copy_part(source: FileAccess, start: int, size: int, target: FileAccess) -> bool:
 	if source == null or target == null:
 		return false
 	source.seek(start)
@@ -198,10 +218,7 @@ static func _copy_part(source: FileAccess, start: int, size: int, path: String) 
 	return true
 
 # 🔹 Vide la section « pck » de l'en-tête Windows d'un moteur : elle annonçait le jeu à la fin de l'exe, et il n'y est plus.
-static func _clear_pack_section(exe_path: String) -> bool:
-	var file = FileAccess.open(exe_path, FileAccess.READ_WRITE)
-	if file == null:
-		return false
+static func _clear_pack_section(file: FileAccess) -> bool:
 	file.seek(0x3C)
 	var header = file.get_32()
 	file.seek(header + 6)

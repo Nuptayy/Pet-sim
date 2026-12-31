@@ -16,6 +16,8 @@ const SILENCE_TIMEOUT_MS = 15000
 # Le téléchargement avance d'un morceau à chaque image : de gros morceaux, pour aller aussi vite que la connexion.
 const CHUNK_BYTES = 1024 * 1024
 const DISK_RESULTS = [HTTPRequest.RESULT_DOWNLOAD_FILE_CANT_OPEN, HTTPRequest.RESULT_DOWNLOAD_FILE_WRITE_ERROR]
+# Les échecs qui peuvent passer tout seuls. Un fichier refusé (signature, taille, contenu) n'en fait pas partie.
+const TEMPORARY_ERRORS = ["unreachable", "not_writable"]
 
 # Messages montrés quand la mise à jour échoue.
 const ERROR_MESSAGES = {
@@ -93,7 +95,7 @@ func _install(release: Dictionary, on_progress: Callable) -> String:
 		if error.is_empty() and not _unzip_game(zip_path, GameFiles.get_new_path(exe_path), new_pack_path):
 			error = "not_writable"
 		DirAccess.remove_absolute(zip_path)
-	if error.is_empty() and not GameFiles.put_in_place(paths, release.version):
+	if error.is_empty() and not await GameFiles.replace_files(paths, release.version):
 		error = "not_writable"
 	return error
 
@@ -105,8 +107,13 @@ func _fetch(version: String, file_name: String, announced: Dictionary, path: Str
 		error = "not_writable"
 	elif answer.status != 200:
 		error = "unreachable"
-	elif FileAccess.get_sha256(path) != announced.sha256:
+	elif answer.result == HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED:
 		error = "invalid"
+	else:
+		# Vide si le fichier reçu ne peut pas être lu : un antivirus peut le bloquer, ce n'est pas un mauvais fichier.
+		var digest = FileAccess.get_sha256(path)
+		if digest != announced.sha256:
+			error = "not_writable" if digest.is_empty() and _request.get_downloaded_bytes() > 0 else "invalid"
 	if not error.is_empty():
 		DirAccess.remove_absolute(path)
 	return error
@@ -130,7 +137,8 @@ func _download(url: String, max_bytes: int, path: String = "", on_progress: Call
 		elif Time.get_ticks_msec() > deadline:
 			_request.cancel_request()
 			return {"result": HTTPRequest.RESULT_TIMEOUT, "status": 0, "body": PackedByteArray()}
-	if _answer.result != HTTPRequest.RESULT_SUCCESS:
+	# Une réponse trop grosse garde son code : une page d'erreur de GitHub est une panne, un fichier trop gros est refusé.
+	if not _answer.result in [HTTPRequest.RESULT_SUCCESS, HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED]:
 		_answer.status = 0
 	return _answer
 

@@ -29,7 +29,7 @@ func _refresh():
 	if not is_visible_in_tree():
 		return
 	var points = DataManager.get_pending_points()
-	var next_coins = GameConfig.get_prestige_coins(DataManager.received_points + points + 1)
+	var next_coins = DataManager.get_next_point_coins()
 	# La jauge n'a de sens qu'avant le premier point : ensuite, ils arrivent de plus en plus vite.
 	%Gauge.visible = DataManager.received_points + points == 0
 	%Gauge.value = DataManager.cycle_coins / next_coins

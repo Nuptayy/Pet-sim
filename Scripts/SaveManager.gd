@@ -26,9 +26,11 @@ var _settings: ConfigFile
 
 # --- Fonctions du Cycle de Vie Godot ---
 
-# 🔹 Met le jeu dans la langue du joueur, avant le premier écran.
+# 🔹 Avant le premier écran, met le jeu dans la langue du joueur, et rend le fond des infobulles presque opaque : à travers celui de
+# Godot, on lit aussi les textes de dessous.
 func _ready():
 	Language.apply(load_setting("display/language", DEFAULT_SETTINGS["display/language"]))
+	ThemeDB.get_default_theme().get_stylebox("panel", "TooltipPanel").bg_color.a = 0.95
 
 # 🔹 Enregistre les options quand l'application passe en arrière-plan (mobile) : elle peut être fermée sans prévenir.
 func _notification(what: int):

@@ -13,6 +13,10 @@ const Updater = preload("res://Scripts/Updater.gd")
 const PUBLIC_KEY_PATH = "res://Scripts/UpdateKey.gd"
 const PRIVATE_KEY_FILE = "pet-sim-cle/cle-privee.pem"
 const KEY_BITS = 4096
+# D'anciens modèles, gardés dans le projet mais pas utilisés par le jeu : 5 Mo de trop dans chaque mise à jour.
+const UNUSED_FOLDER = "Assets/Pets/OG"
+# Le format des jeux (.pck) exportés par Godot 4.6, pour lire la liste de leurs fichiers.
+const PACK_FORMAT = 3
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -73,6 +77,11 @@ func _make_release(exe_path: String) -> String:
 	DirAccess.remove_absolute(engine_path)
 	if not is_split:
 		return "%s ne contient pas le jeu. Coche « Embed PCK » dans l'export Windows." % exe_path
+	var file_names = _list_files(pack_path)
+	if file_names.is_empty():
+		return "impossible de lire la liste des fichiers de %s : le format des jeux exportés par Godot a peut-être changé (PACK_FORMAT)." % exe_path
+	if file_names.any(func(file_name): return file_name.begins_with(UNUSED_FOLDER + "/")):
+		return "l'export contient encore %s, que le jeu n'utilise pas. Écris exclude_filter=\"%s/*\" dans export_presets.cfg (dans Godot : Exporter, onglet Ressources, filtre pour exclure des fichiers), puis refais l'export." % [UNUSED_FOLDER, UNUSED_FOLDER]
 	# La version annoncée est celle que contient vraiment l'exe, pas celle du projet : l'export a pu être oublié.
 	if not ProjectSettings.load_resource_pack(pack_path, true):
 		return "le jeu contenu dans %s est illisible." % exe_path
@@ -97,6 +106,22 @@ func _make_release(exe_path: String) -> String:
 		print("  %s (%.1f Mo)" % [file_name, _describe(folder.path_join(file_name)).size / 1048576.0])
 	print("Sur GitHub : tag v%s, avec ces 3 fichiers et leurs noms exacts. Déploie le serveur seulement après." % version)
 	return ""
+
+# 🔹 Retourne les noms des fichiers d'un jeu exporté, ou une liste vide si son format n'est pas celui prévu. Ils se lisent dans le
+# .pck même : une fois le jeu chargé, Godot montre dans res:// ses fichiers mélangés à ceux du projet.
+func _list_files(pack_path: String) -> Array:
+	var file_names = []
+	var file = FileAccess.open(pack_path, FileAccess.READ)
+	file.seek(4)
+	if file.get_32() != PACK_FORMAT:
+		return file_names
+	file.seek(32)
+	file.seek(file.get_64())
+	for i in range(file.get_32()):
+		file_names.append(file.get_buffer(file.get_32()).get_string_from_utf8())
+		# Après chaque nom : place (8 octets), taille (8), empreinte (16) et options (4).
+		file.seek(file.get_position() + 36)
+	return file_names
 
 # 🔹 Retourne la version écrite dans les réglages du jeu exporté, déjà chargé à la place de ceux du projet.
 func _read_exported_version() -> String:

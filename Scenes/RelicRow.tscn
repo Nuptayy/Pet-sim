@@ -69,7 +69,7 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 14
 
 [node name="CostBox" type="Control" parent="HBoxContainer"]
-custom_minimum_size = Vector2(250, 0)
+custom_minimum_size = Vector2(220, 0)
 layout_mode = 2
 
 [node name="NextBox" type="VBoxContainer" parent="HBoxContainer/CostBox"]
@@ -92,6 +92,17 @@ unique_name_in_owner = true
 modulate = Color(1, 1, 1, 0.8)
 layout_mode = 2
 theme_override_font_sizes/font_size = 14
+
+[node name="AutoBox" type="VBoxContainer" parent="HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(72, 0)
+layout_mode = 2
+alignment = 1
+
+[node name="AutoCheckBox" type="CheckBox" parent="HBoxContainer/AutoBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Auto"
 
 [node name="Buttons" type="VBoxContainer" parent="HBoxContainer"]
 custom_minimum_size = Vector2(130, 0)

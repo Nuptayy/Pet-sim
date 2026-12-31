@@ -8,7 +8,7 @@ const DONE = "done"
 const ERRORS = {
 	"unknown_player": "This player doesn't exist.",
 	"private_profile": "This player is in private mode.",
-	"player_offline": "This player is no longer online.",
+	"player_offline": "This player isn't in the game right now.",
 	"player_busy": "This player is already trading.",
 	"player_refused": "This player just declined: wait a bit.",
 	"too_many_invites": "Too many invites in a row: wait a minute.",
@@ -22,11 +22,17 @@ const NOTICES = {
 	"left": "%s left the trade.",
 	"lost": "%s lost their connection: the trade is cancelled.",
 	"silent": "The connection with %s dropped: you both need to confirm again.",
+	"your_pets_unavailable": "Nothing was traded with %s: one of your pets is no longer available.",
+	"their_pets_unavailable": "Nothing was traded: one of %s's pets is no longer available.",
+	"your_inventory_full": "Nothing was traded with %s: not enough room in your inventory.",
+	"their_inventory_full": "Nothing was traded: not enough room in %s's inventory.",
 	"refused": "%s doesn't want to trade right now.",
 	"no_answer": "%s didn't answer.",
-	"offline": "%s is no longer online.",
+	"offline": "%s is no longer in the game.",
 	"busy": "%s is already in another trade."
 }
+# L'échange est fait, ou une autre fenêtre du jeu a changé l'inventaire du joueur : celui qu'il a sous les yeux n'est plus le bon.
+const INVENTORY_CHANGED = [DONE, "your_pets_unavailable", "your_inventory_full"]
 const INVITE_SENT = "Invite sent to %s."
 const INTERRUPTED = "The connection dropped: the trade is cancelled."
 const DEFAULT_NOTICE = "The trade with %s is over."

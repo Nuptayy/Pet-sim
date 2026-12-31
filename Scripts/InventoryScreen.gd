@@ -603,7 +603,6 @@ func _show_details(pet_data: Dictionary, count_owned: int, is_equipped: bool):
 	var is_locked = DataManager.is_kind_locked(_make_group_key(pet_data))
 	_update_equip_button_state(is_equipped)
 	_update_fuse_button_state(pet_data, count_owned, is_equipped, is_locked)
-	lock_button.visible = DataManager.can_lock_pets
 	lock_button.disabled = false
 	lock_button.text = "Unlock" if is_locked else "Lock"
 	delete_button.text = "Delete (locked)" if is_locked else "Delete"
@@ -696,7 +695,7 @@ func _group_inventory():
 		if not temp_groups.has(key):
 			temp_groups[key] = {
 				"key": key,
-				"rarity_order": GameConfig.get_rarity_order(pet_instance.base_name),
+				"chance": GameConfig.get_combined_chance(pet_instance),
 				"count": 0,
 				"pets": [pet_instance]
 			}
@@ -716,7 +715,7 @@ func _sort_grouped_inventory():
 	_grouped_inventory.sort_custom(func(a, b):
 		match sort_by:
 			"Rarity":
-				return GameConfig.get_combined_chance(a.data) < GameConfig.get_combined_chance(b.data)
+				return a.chance < b.chance
 			"CoinBoost", "LuckBoost", "GemBoost":
 				# Les secrets d'abord, du plus fort au plus faible : ils valent toujours plus que le pet normal qu'ils suivent.
 				if a.data.strength != b.data.strength:

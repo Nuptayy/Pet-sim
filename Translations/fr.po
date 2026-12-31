@@ -156,6 +156,9 @@ msgstr "Le jeu n'a pas pu être installé. Vérifie la place sur ton disque, pui
 msgid "Updating the game to version %s..."
 msgstr "Mise à jour du jeu vers la version %s..."
 
+msgid "That didn't work, trying again (%d of %d)."
+msgstr "Échec, nouvel essai (%d sur %d)."
+
 msgid "Restarting the game..."
 msgstr "Redémarrage du jeu..."
 
@@ -412,8 +415,14 @@ msgstr "Les autres joueurs ne peuvent plus ouvrir ton profil ni ton index,\net t
 msgid "Luck used"
 msgstr "Luck utilisée"
 
-msgid "How much of your luck bonuses is used to hatch eggs.\nWith a lot of luck, common pets disappear from the eggs:\nlower this setting to find them again."
-msgstr "Part de tes bonus de luck utilisée pour ouvrir les œufs.\nAvec beaucoup de luck, les pets communs disparaissent des œufs :\nbaisse ce réglage pour les retrouver."
+msgid "How much of your luck bonuses is used to hatch eggs.\nWith a lot of luck, common pets disappear from the eggs:\nlower this setting to find them again.\nYour Secret Luck stays the same."
+msgstr "Part de tes bonus de luck utilisée pour ouvrir les œufs.\nAvec beaucoup de luck, les pets communs disparaissent des œufs :\nbaisse ce réglage pour les retrouver.\nTa Secret Luck, elle, ne change pas."
+
+msgid "Type Luck used"
+msgstr "Type Luck utilisée"
+
+msgid "How much of your Type Luck bonuses is used to hatch eggs.\nWith a lot of Type Luck, Classic pets disappear from the eggs:\nlower this setting to find them again."
+msgstr "Part de tes bonus de Type Luck utilisée pour ouvrir les œufs.\nAvec beaucoup de Type Luck, les pets Classic disparaissent des œufs :\nbaisse ce réglage pour les retrouver."
 
 msgid "This setting also counts while the game is closed!\nEggs hatched offline use the luck chosen here:\nremember to raise it before you leave."
 msgstr "Ce réglage compte aussi quand le jeu est fermé !\nLes œufs ouverts hors ligne utilisent la luck choisie ici :\npense à la remonter avant de partir."
@@ -477,6 +486,9 @@ msgstr "Le secret que tu traques sort plus souvent : son pity monte %s fois plus
 msgid "Auto-delete for %s"
 msgstr "Auto-suppression : %s"
 
+msgid "All"
+msgstr "Tout"
+
 msgid "Next point: %s Coins"
 msgstr "Prochain point : %s Coins"
 
@@ -497,8 +509,8 @@ msgstr "CRITIQUE x%d"
 msgid "MEGA CRITICAL x%d"
 msgstr "MÉGA CRITIQUE x%d"
 
-msgid "Secret found: %s!"
-msgstr "Secret trouvé : %s !"
+msgid "%s found: %s!"
+msgstr "%s trouvé : %s !"
 
 msgid "Auto prestige: + %s"
 msgstr "Prestige automatique : + %s"
@@ -870,6 +882,9 @@ msgstr "De plus en plus de luck à chaque niveau."
 msgid "10% more chance of getting a secret pet."
 msgstr "10 % de chance en plus d'avoir un pet secret."
 
+msgid "Luck stops raising a secret's chance once it reaches %s per egg."
+msgstr "La luck n'augmente plus la chance d'un secret une fois à %s par œuf."
+
 msgid "Team Slots"
 msgstr "Places d'équipe"
 
@@ -915,8 +930,8 @@ msgstr "12 h de plus payées quand le jeu est fermé."
 msgid "Streak"
 msgstr "Série"
 
-msgid "The more eggs you hatch in a row, the more luck you get, up to 100K eggs. A break of more than 10 min resets your streak."
-msgstr "Plus tu ouvres d'œufs d'affilée, plus tu as de luck, jusqu'à 100K œufs. Une pause de plus de 10 min remet ta série à zéro."
+msgid "The more eggs you hatch in a row, the more luck you get, up to 100K eggs. A break of more than 5 min resets your streak."
+msgstr "Plus tu ouvres d'œufs d'affilée, plus tu as de luck, jusqu'à 100K œufs. Une pause de plus de 5 min remet ta série à zéro."
 
 msgid "Lucky Eggs"
 msgstr "Œufs chanceux"
@@ -968,8 +983,8 @@ msgstr "Tous tes pets"
 msgid "Your secret pets"
 msgstr "Tes pets secrets"
 
-msgid "Your Gems and your Gem Tree\nYour dust and your relics\nYour index and your achievements"
-msgstr "Tes Gems et ton arbre de Gems\nTa poussière et tes relics\nTon index et tes succès"
+msgid "Your Gems and your Gem Tree\nYour dust and your relics\nYour index and your achievements\nYour egg mastery"
+msgstr "Tes Gems et ton arbre de Gems\nTa poussière et tes relics\nTon index et tes succès\nTa maîtrise des œufs"
 
 msgid "Your Prestige Tree"
 msgstr "Ton arbre de prestige"
@@ -986,23 +1001,29 @@ msgstr "Prestige : + %s !"
 msgid "Spend your points in the Prestige Tree, at the top right of the Gem Tree."
 msgstr "Dépense tes points dans l'arbre de prestige, en haut à droite de l'arbre de Gems."
 
-msgid "Double-click a node to buy it: it's yours until your next rebirth. Tip: get the Coins nodes on every floor, they speed you up the most."
-msgstr "Double-clique sur un node pour l'acheter : tu le gardes jusqu'au prochain rebirth. Conseil : prends les nodes de Coins de chaque étage, ce sont eux qui font avancer le plus vite."
+msgid "Tick a node to buy it first: it counts for all the nodes of its kind, in the whole tree. Double-click a node to buy it yourself."
+msgstr "Coche un node pour l'acheter en premier : ça compte pour tous ceux du même genre, dans tout l'arbre. Double-clique sur un node pour l'acheter toi-même."
+
+msgid "Double-click a node to buy it: it's yours until your next rebirth. Tip: get all the Coins nodes, they speed you up the most."
+msgstr "Double-clique sur un node pour l'acheter : tu le gardes jusqu'au prochain rebirth. Conseil : prends tous les nodes de Coins, ce sont eux qui font avancer le plus vite."
 
 msgid "Rebirths: %d / %d"
 msgstr "Rebirths : %d / %d"
 
-msgid "Gate %d: %s"
-msgstr "Mur %d : %s"
+msgid "Tier %d: %s"
+msgstr "Palier %d : %s"
 
-msgid "Gate of floor %d: it opens %d nodes"
-msgstr "Mur de l'étage %d : il ouvre %d nodes"
+msgid "%s, after %d nodes (%d / %d)"
+msgstr "%s, après %d nodes (%d / %d)"
+
+msgid "Tier %d: it opens the %d nodes above"
+msgstr "Palier %d : il ouvre les %d nodes du dessus"
 
 msgid "Buy the first node first, at the very bottom"
 msgstr "Achète d'abord le premier node, tout en bas"
 
-msgid "You need %d nodes on floor %d (you have %d)"
-msgstr "Il faut %d nodes à l'étage %d (tu en as %d)"
+msgid "First, get %d of the %d nodes right below (you have %d)"
+msgstr "Il faut d'abord %d des %d nodes juste en dessous (tu en as %d)"
 
 msgid "Multiplies the Coins your team earns."
 msgstr "Multiplie les Coins gagnés par ton équipe."
@@ -1101,8 +1122,8 @@ msgstr "Coins x%s pour toujours"
 msgid "Secrets x%s forever"
 msgstr "Secrets x%s pour toujours"
 
-msgid "Floor %d of the tree"
-msgstr "Étage %d de l'arbre"
+msgid "Tier %d of the tree"
+msgstr "Palier %d de l'arbre"
 
 msgid "Rebirth perks, kept forever"
 msgstr "Bonus de rebirth, gardés pour toujours"
@@ -1122,8 +1143,47 @@ msgstr "Fusionne tes pets après chaque ouverture, sauf les secrets et ceux que 
 msgid "Auto Relics"
 msgstr "Relics automatiques"
 
-msgid "Upgrades your relics as soon as you have enough dust. Endless relics go last: they leave the others the dust they need."
-msgstr "Améliore tes relics dès que tu as assez de poussière. Les relics sans fin passent en dernier : elles laissent aux autres la poussière dont elles ont besoin."
+msgid ""
+"After every hatch, upgrades the relics ticked in the Workshop.\n"
+"Endless relics go last: they leave the others the dust they need."
+msgstr ""
+"Après chaque ouverture, améliore les relics cochées dans l'Atelier.\n"
+"Les relics sans fin passent en dernier : elles laissent aux autres la poussière dont elles ont besoin."
+
+msgid "Auto Tree"
+msgstr "Arbre automatique"
+
+msgid ""
+"Buys Prestige Tree nodes after every prestige: the next tier first, then the nodes you ticked.\n"
+"The others wait until they cost next to nothing, unless the next tier or your rebirth needs them.\n"
+"Once you can do your rebirth, it keeps the points for it."
+msgstr ""
+"Achète les nodes de l'arbre de prestige après chaque prestige : le palier suivant d'abord, puis les nodes que tu as cochés.\n"
+"Les autres attendent de ne presque plus rien coûter, sauf s'il en faut pour le palier suivant ou ton rebirth.\n"
+"Dès que tu peux faire ton rebirth, il garde de quoi le payer."
+
+msgid "After a prestige, Auto Tree buys this tier as soon as it can."
+msgstr "Après un prestige, l'arbre automatique achète ce palier dès qu'il peut."
+
+msgid "After a prestige, Auto Tree buys it as soon as it can."
+msgstr "Après un prestige, l'arbre automatique l'achète dès qu'il peut."
+
+msgid "After a prestige, Auto Tree buys it if it's under %d%% of your points, or if a tier or rebirth needs it."
+msgstr "Après un prestige, l'arbre automatique l'achète sous %d %% de tes points, ou s'il le faut pour un palier ou un rebirth."
+
+msgid ""
+"Ticked: bought after a prestige, as soon as possible.\n"
+"Unticked: bought once it costs next to nothing, or if the next tier or your rebirth needs it.\n"
+"Counts for all the nodes of this kind, in the whole tree, even after a rebirth."
+msgstr ""
+"Cochée : acheté après un prestige, dès que possible.\n"
+"Décochée : acheté quand il ne coûte presque plus rien, ou s'il le faut pour le palier suivant ou ton rebirth.\n"
+"Compte pour tous les nodes du même genre, dans tout l'arbre, même après un rebirth."
+
+msgid "Auto Tree: %d node bought"
+msgid_plural "Auto Tree: %d nodes bought"
+msgstr[0] "Arbre automatique : %d node acheté"
+msgstr[1] "Arbre automatique : %d nodes achetés"
 
 msgid "Auto Prestige"
 msgstr "Prestige automatique"
@@ -1142,6 +1202,12 @@ msgstr "Traquer un secret : pity x%s"
 
 msgid "Choose a secret with the \"Track\" button on its egg: its pity builds up faster, so it drops more often."
 msgstr "Choisis un secret avec le bouton « Traquer » de son œuf : son pity monte plus vite, donc il sort plus souvent."
+
+msgid "+%s eggs per hatch"
+msgstr "+%s œufs par ouverture"
+
+msgid "Hatches more eggs at a time, on top of both trees."
+msgstr "Ouvre plus d'œufs à la fois, en plus des deux arbres."
 
 msgid "+%s team slots"
 msgstr "+%s places d'équipe"
@@ -1189,6 +1255,20 @@ msgstr "Évoluer"
 
 msgid "Buys every level your dust can pay for, all at once."
 msgstr "Achète d'un coup tous les niveaux que ta poussière peut payer."
+
+msgid ""
+"Ticked: Auto Relics upgrades it after each hatch, if you have enough dust.\n"
+"Unticked: only you can upgrade it."
+msgstr ""
+"Cochée : elle monte toute seule après chaque ouverture, si tu as assez de poussière.\n"
+"Décochée : elle ne monte que si tu l'améliores toi-même."
+
+msgid ""
+"Ticked: Auto Relics upgrades it after each hatch, with the dust your other ticked relics no longer need.\n"
+"Unticked: only you can upgrade it."
+msgstr ""
+"Cochée : elle monte toute seule après chaque ouverture, avec la poussière dont tes autres relics cochées n'ont plus besoin.\n"
+"Décochée : elle ne monte que si tu l'améliores toi-même."
 
 msgid "Dust"
 msgstr "Poussière"
@@ -1314,6 +1394,26 @@ msgstr "Obtiens {goal} pets secrets différents"
 
 msgid "Equip {goal} Cosmic pets"
 msgstr "Équipe {goal} pets Cosmic"
+
+# --- Maîtrise des œufs ---
+
+msgid "Egg Mastery"
+msgstr "Maîtrise des œufs"
+
+msgid "The more you hatch an egg, the better you master it. The bonuses you claim work with every egg, forever."
+msgstr "Plus tu ouvres un œuf, mieux tu le maîtrises. Les bonus réclamés marchent avec tous les œufs, pour toujours."
+
+msgid "Prestige Points"
+msgstr "Points de prestige"
+
+msgid "%s eggs"
+msgstr "%s œufs"
+
+msgid "Mastery tier reached: %s!"
+msgstr "Palier de maîtrise atteint : %s !"
+
+msgid "%d eggs reached a mastery tier!"
+msgstr "%d œufs ont atteint un palier de maîtrise !"
 
 # --- Classements et profils ---
 
@@ -1469,6 +1569,9 @@ msgstr "(réglée à %d%%)"
 msgid "Secret luck:"
 msgstr "Luck des secrets :"
 
+msgid "Type luck:"
+msgstr "Luck des types rares :"
+
 msgid "Hatch speed:"
 msgstr "Vitesse d'ouverture :"
 
@@ -1483,6 +1586,12 @@ msgstr "Gems gagnées :"
 
 msgid "Gems per second:"
 msgstr "Gems par seconde :"
+
+msgid "Dust multiplier:"
+msgstr "Multiplicateur de poussière :"
+
+msgid "Offline earnings:"
+msgstr "Gains hors ligne :"
 
 msgid "Prestiges:"
 msgstr "Prestiges :"
@@ -1627,8 +1736,8 @@ msgstr "Quitter le trade avec %s ?\nPersonne ne perd de pet."
 msgid "This player doesn't exist."
 msgstr "Ce joueur n'existe pas."
 
-msgid "This player is no longer online."
-msgstr "Ce joueur n'est plus connecté."
+msgid "This player isn't in the game right now."
+msgstr "Ce joueur n'est pas dans le jeu en ce moment."
 
 msgid "This player is already trading."
 msgstr "Ce joueur est déjà en trade."
@@ -1663,14 +1772,26 @@ msgstr "%s a perdu la connexion : le trade est annulé."
 msgid "The connection with %s dropped: you both need to confirm again."
 msgstr "La connexion avec %s s'est coupée : validez de nouveau tous les deux."
 
+msgid "Nothing was traded with %s: one of your pets is no longer available."
+msgstr "Un des pets proposés à %s n'est plus disponible : rien n'a été échangé."
+
+msgid "Nothing was traded: one of %s's pets is no longer available."
+msgstr "Rien n'a été échangé : un des pets de %s n'est plus disponible."
+
+msgid "Nothing was traded with %s: not enough room in your inventory."
+msgstr "Inventaire trop plein : rien n'a été échangé avec %s."
+
+msgid "Nothing was traded: not enough room in %s's inventory."
+msgstr "Rien n'a été échangé : pas assez de place dans l'inventaire de %s."
+
 msgid "%s doesn't want to trade right now."
 msgstr "%s ne veut pas de trade pour l'instant."
 
 msgid "%s didn't answer."
 msgstr "%s n'a pas répondu."
 
-msgid "%s is no longer online."
-msgstr "%s n'est plus connecté."
+msgid "%s is no longer in the game."
+msgstr "%s n'est plus dans le jeu."
 
 msgid "%s is already in another trade."
 msgstr "%s est déjà dans un autre trade."

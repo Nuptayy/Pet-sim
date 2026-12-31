@@ -11,6 +11,8 @@ const LOGIN_SCENE_PATH = "res://Scenes/LoginScreen.tscn"
 const SECOND_WINDOW_SECONDS = 3.0
 # Le temps que l'autre fenêtre s'ouvre avant que celle-ci se ferme : le jeu ne disparaît pas de l'écran.
 const RELAUNCH_SECONDS = 2.0
+const UPDATE_ATTEMPTS = 3
+const UPDATE_RETRY_SECONDS = 3.0
 
 # --- État Partagé ---
 static var _is_launched: bool = false
@@ -20,6 +22,8 @@ static var _is_launched: bool = false
 
 # 🔹 Au premier lancement, applique les options et regarde si le jeu est déjà ouvert ou installé. Ensuite, se connecte au serveur.
 func _ready():
+	# Le nom du projet garde sa faute : le dossier des données du joueur en dépend.
+	get_window().title = GameFiles.GAME_NAME
 	%InstallButton.pressed.connect(_install)
 	%PlayButton.pressed.connect(_start)
 	%RetryButton.pressed.connect(_start)
@@ -115,21 +119,30 @@ func _install():
 	# Le temps d'afficher ce texte : la copie bloque ensuite le jeu un instant.
 	for i in range(2):
 		await get_tree().process_frame
-	if GameFiles.install(GameConfig.get_client_version()):
+	if await GameFiles.install(GameConfig.get_client_version()):
 		_relaunch(GameFiles.get_install_path())
 		return
 	_show_step("The game couldn't be installed. Check your free disk space, then try again.")
 	%InstallButton.show()
 	%PlayButton.show()
 
-# 🔹 Met à jour le jeu installé, puis le relance.
+# 🔹 Met à jour le jeu installé, puis le relance. Un échec qui peut passer tout seul est réessayé avant d'être montré.
 func _update():
 	var updater = Updater.new()
 	add_child(updater)
-	_show_step(tr("Updating the game to version %s...") % GameConfig.min_client_version)
-	%ProgressBar.value = 0.0
+	var step = tr("Updating the game to version %s...") % GameConfig.min_client_version
+	var error = ""
+	_show_step(step)
 	%ProgressBar.show()
-	var error = await updater.update(GameConfig.get_client_version(), GameConfig.min_client_version, func(ratio): %ProgressBar.value = ratio)
+	for attempt in range(1, UPDATE_ATTEMPTS + 1):
+		%ProgressBar.value = 0.0
+		if attempt > 1:
+			_show_step("%s\n%s" % [step, tr("That didn't work, trying again (%d of %d).") % [attempt, UPDATE_ATTEMPTS]])
+			%QuitButton.show()
+			await get_tree().create_timer(UPDATE_RETRY_SECONDS).timeout
+		error = await updater.update(GameConfig.get_client_version(), GameConfig.min_client_version, func(ratio): %ProgressBar.value = ratio)
+		if not error in Updater.TEMPORARY_ERRORS:
+			break
 	updater.queue_free()
 	%ProgressBar.hide()
 	if error.is_empty():

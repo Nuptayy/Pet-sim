@@ -1,7 +1,7 @@
 # SlotBadges.gd
-# Marques posées sur la case d'un pet : « NEW » ou « EQUIPPED » en haut à gauche, « SECRET » en diagonale en haut à droite, numéro d'un
-# secret en bas à droite, et cadenas dans ce même coin, au-dessus du numéro s'il y en a un. Le coin en bas à gauche est pour le
-# compteur (PetSlot.tscn). Et le cadre de couleur d'une case ou d'une ligne.
+# Marques posées sur la case d'un pet : « NEW » ou « EQUIPPED » en haut à gauche, la rareté d'un secret (« SECRET », « INSANE »...) en
+# diagonale en haut à droite, son numéro en bas à droite, et cadenas dans ce même coin, au-dessus du numéro s'il y en a un. Le coin en
+# bas à gauche est pour le compteur (PetSlot.tscn). Et le cadre de couleur d'une case ou d'une ligne, et le « ! » d'un onglet.
 extends RefCounted
 
 # --- Constantes ---
@@ -11,8 +11,9 @@ const NEW_BADGE_COLOR = Color(0.95, 0.12, 0.12)
 const EQUIPPED_BADGE_COLOR = Color(0.15, 0.4, 0.85)
 const BADGE_POSITION = Vector2(3, 3)
 const BADGE_FONT_SIZE = 11
-const STAMP_SIZE = Vector2(96, 18)
+const STAMP_HEIGHT = 18.0
 const STAMP_CENTER_DISTANCE = 24.0
+const STAMP_TEXT_MARGIN = 8.0
 const STAMP_FONT_SIZE = 11
 const PADLOCK_TEXTURE = preload("res://Assets/UI/padlock.svg")
 const PADLOCK_NAME = "Padlock"
@@ -26,6 +27,8 @@ const NUMBER_MARGIN = Vector2(7, 3)
 const FRAME_NAME = "Frame"
 const FRAME_WIDTH = 3
 const FRAME_RADIUS = 4
+const NEW_MARK_TEXTURE = preload("res://Assets/UI/new_mark.svg")
+const NEW_MARK_SIZE = Vector2(13, 13)
 
 
 # --- Méthodes Publiques ---
@@ -45,23 +48,45 @@ static func set_new_badge(slot: Control, is_shown: bool):
 static func add_equipped_badge(slot: Control):
 	_add_badge(slot, "EQUIPPED", EQUIPPED_BADGE_COLOR)
 
-# 🔹 Pose un tampon « SECRET » en travers du coin de la case.
-static func add_secret_stamp(slot: Control, color: Color):
-	var panel = _create_label_panel("SECRET", STAMP_FONT_SIZE, Color.WHITE)
+# 🔹 Pose en travers du coin de la case un tampon avec le nom de la rareté d'un pet secret : « SECRET », « INSANE »... Un nom long
+# s'écarte du coin, pour ne pas être coupé.
+static func add_rarity_stamp(slot: Control, rarity_name: String):
+	var colors = get_stamp_colors(rarity_name)
+	var panel = _create_label_panel(rarity_name.to_upper(), STAMP_FONT_SIZE, colors.text)
 	var style = StyleBoxFlat.new()
-	style.bg_color = color.darkened(0.45)
-	style.border_color = color
+	style.bg_color = colors.background
+	style.border_color = colors.border
 	style.border_width_top = 1
 	style.border_width_bottom = 1
 	panel.add_theme_stylebox_override("panel", style)
 	_add_layer(slot).add_child(panel)
+	var text_width = panel.get_child(0).get_combined_minimum_size().x
+	var distance = maxf(STAMP_CENTER_DISTANCE, (text_width / 2.0 + STAMP_TEXT_MARGIN) / sqrt(2.0))
+	# Assez long pour dépasser des deux bords de la case.
+	var size = Vector2(4.0 * distance, STAMP_HEIGHT)
 	panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	panel.offset_left = -STAMP_CENTER_DISTANCE - STAMP_SIZE.x / 2.0
-	panel.offset_right = -STAMP_CENTER_DISTANCE + STAMP_SIZE.x / 2.0
-	panel.offset_top = STAMP_CENTER_DISTANCE - STAMP_SIZE.y / 2.0
-	panel.offset_bottom = STAMP_CENTER_DISTANCE + STAMP_SIZE.y / 2.0
-	panel.pivot_offset = STAMP_SIZE / 2.0
+	panel.offset_left = -distance - size.x / 2.0
+	panel.offset_right = -distance + size.x / 2.0
+	panel.offset_top = distance - size.y / 2.0
+	panel.offset_bottom = distance + size.y / 2.0
+	panel.pivot_offset = size / 2.0
 	panel.rotation = PI / 4.0
+
+# 🔹 Retourne les couleurs {background, border, text} du tampon d'une rareté secrète. La première est sombre, les suivantes ont un fond
+# de la couleur de la rareté : plus un pet est rare, plus il se voit.
+static func get_stamp_colors(rarity_name: String) -> Dictionary:
+	var color: Color = GameConfig.rarities[rarity_name].color
+	if rarity_name == GameConfig.secret_rarity:
+		return {"background": color.darkened(0.45), "border": color, "text": Color.WHITE}
+	if color.get_luminance() > 0.5:
+		return {"background": color, "border": color.darkened(0.4), "text": Color.BLACK}
+	return {"background": color, "border": color.lightened(0.5), "text": Color.WHITE}
+
+# 🔹 Retourne la couleur du cadre d'une rareté secrète : la sienne, ou celle du bord de son tampon si elle ne se verrait pas sur le fond
+# sombre d'une case (« Impossible » est noire).
+static func get_frame_color(rarity_name: String) -> Color:
+	var color: Color = GameConfig.rarities[rarity_name].color
+	return color if color.get_luminance() > 0.05 else get_stamp_colors(rarity_name).border
 
 # 🔹 Pose un cadenas dans le coin de la case d'un pet verrouillé.
 static func add_padlock(slot: Control):
@@ -109,6 +134,16 @@ static func set_frame(control: Control, color: Color):
 	style.set_border_width_all(FRAME_WIDTH)
 	style.set_corner_radius_all(FRAME_RADIUS)
 	frame.add_theme_stylebox_override("panel", style)
+
+# 🔹 Dessine un « ! » rouge dans le coin des onglets où quelque chose attend le joueur : has_mark le dit pour chaque numéro d'onglet.
+# Dessiné par-dessus, il ne change jamais la taille des onglets.
+static func draw_tab_marks(tab_container: TabContainer, has_mark: Callable):
+	var tab_bar = tab_container.get_tab_bar()
+	for i in range(tab_container.get_tab_count()):
+		if has_mark.call(i):
+			var tab_rect = tab_bar.get_tab_rect(i)
+			var corner = Vector2(tab_rect.end.x - NEW_MARK_SIZE.x, tab_rect.position.y)
+			tab_bar.draw_texture_rect(NEW_MARK_TEXTURE, Rect2(corner, NEW_MARK_SIZE), false)
 
 
 # --- Méthodes Internes ---

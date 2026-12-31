@@ -2,11 +2,11 @@
 extends "res://Scripts/OverlayMenu.gd"
 
 # --- Constantes ---
-const RARITY_GROUP_SCENE = preload("res://Scenes/RarityFilterGroup.tscn")
+const PetVisuals = preload("res://Scripts/PetVisuals.gd")
+const ROW_SCENE = preload("res://Scenes/PetFilterRow.tscn")
 
 # --- État ---
 var current_egg_name: String
-var rarity_groups: Dictionary = {}
 var _filters_being_saved: Dictionary = {}
 
 
@@ -19,40 +19,35 @@ func _ready():
 
 # --- Méthodes Publiques ---
 
-# 🔹 Ouvre et configure le menu pour un œuf spécifique.
+# 🔹 Ouvre le menu d'un œuf : une ligne par pet, du plus commun au plus rare. Ses secrets n'y sont pas : ils ne sont jamais supprimés.
 func open_for_egg(egg_name: String):
 	current_egg_name = egg_name
 	%EggNameLabel.text = tr("Auto-delete for %s") % egg_name
-	var rarity_list_container = %RarityList
-	for child in rarity_list_container.get_children():
-		child.free()
-	rarity_groups.clear()
-	var egg_filters = _filters_being_saved.get(egg_name, DataManager.auto_delete_filters.get(egg_name, {}))
-	# Les raretés des pets secrets n'y sont pas : ils ne sont jamais supprimés.
-	var secret_order = GameConfig.rarities[GameConfig.secret_rarity].order
-	var all_rarity_names: Array = GameConfig.rarities.keys().filter(func(rarity_name): return GameConfig.rarities[rarity_name].order < secret_order)
-	all_rarity_names.sort_custom(func(a, b): return GameConfig.rarities[a].order < GameConfig.rarities[b].order)
-	var discovered_types_names = DataManager.get_discovered_types()
-	var discovered_types_data = GameConfig.pet_types.filter(func(t): return t.name in discovered_types_names)
-	for rarity_name in all_rarity_names:
-		var group = RARITY_GROUP_SCENE.instantiate()
-		group.setup(rarity_name, discovered_types_data, egg_filters.get(rarity_name, []))
-		group.filter_changed.connect(on_filter_changed)
-		rarity_list_container.add_child(group)
-		rarity_groups[rarity_name] = group
+	# {pet: [types]} : les filtres que le serveur est en train d'enregistrer, ou ceux de la partie.
+	var filters = _filters_being_saved.get(egg_name, DataManager.auto_delete_filters.get(egg_name, {}))
+	var known_types = DataManager.get_all_types().filter(DataManager.is_type_known)
+	var egg_def = GameConfig.get_egg_definition(egg_name)
+	PetVisuals.clear_children(%PetList)
+	for pet in egg_def.pets:
+		if pet.name in egg_def.secret_pets:
+			continue
+		var row = ROW_SCENE.instantiate()
+		%PetList.add_child(row)
+		row.setup(pet.name, known_types, filters.get(pet.name, []))
+		row.filter_changed.connect(_on_filter_changed)
 	show()
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
 
 # 🔹 Envoie au backend les filtres choisis par le joueur pour l'œuf affiché, et remet les vrais si le serveur les refuse.
-func on_filter_changed():
-	var filters = {}
-	for rarity_name in rarity_groups:
-		var selected_types = rarity_groups[rarity_name].get_selected_types()
-		if not selected_types.is_empty():
-			filters[rarity_name] = selected_types
+func _on_filter_changed():
 	var egg_name = current_egg_name
+	var filters = {}
+	for row in %PetList.get_children():
+		var selected_types = row.get_selected_types()
+		if not selected_types.is_empty():
+			filters[row.pet_name] = selected_types
 	_filters_being_saved[egg_name] = filters
 	var result = await Backend.set_auto_delete_filters(egg_name, filters)
 	if not is_same(_filters_being_saved.get(egg_name), filters):

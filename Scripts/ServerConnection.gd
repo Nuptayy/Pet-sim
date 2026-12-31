@@ -120,12 +120,12 @@ func play(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 
 # 🔹 Pose la question que le serveur garde en attente jusqu'à ce qu'il ait du nouveau (server/app/live.py), et retourne sa réponse.
 # version : ce que le joueur voit déjà. Un seul essai, et jamais de renouvellement de session : deux à la fois passeraient pour un vol.
-func listen(version: int) -> Dictionary:
-	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live", {"version": version}, _session_token, true, _line))
+func listen(version: int, is_in_menu: bool) -> Dictionary:
+	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live?in_menu=%s" % is_in_menu, {"version": version}, _session_token, true, _line))
 
 # 🔹 Montre au serveur que ce jeu marche toujours, en plus de la question en attente. Un seul essai : le suivant arrive un instant après.
-func send_pulse() -> Dictionary:
-	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live/pulse", {}, _session_token, true, _pulse_line))
+func send_pulse(is_in_menu: bool) -> Dictionary:
+	return _get_content(await _ask(HTTPClient.METHOD_POST, "/v1/live/pulse?in_menu=%s" % is_in_menu, {}, _session_token, true, _pulse_line))
 
 # 🔹 Abandonne la question en attente.
 func stop_listening():

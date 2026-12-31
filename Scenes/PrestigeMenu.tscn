@@ -123,7 +123,8 @@ layout_mode = 2
 layout_mode = 2
 text = "Your Gems and your Gem Tree
 Your dust and your relics
-Your index and your achievements"
+Your index and your achievements
+Your egg mastery"
 
 [node name="KeptTreeLabel" type="Label" parent="CenterContainer/Panel/MarginContainer/VBoxContainer/Columns/KeptBox"]
 unique_name_in_owner = true

@@ -4,7 +4,6 @@ extends Button
 # --- Constantes ---
 const PetIconCache = preload("res://Scripts/PetIconCache.gd")
 const SlotBadges = preload("res://Scripts/SlotBadges.gd")
-const EQUIPPED_STYLE = preload("res://style/equipped_style.tres")
 const MARK_NAME = "Mark"
 const DELETE_COLOR = Color(1.0, 0.2, 0.2)
 const GIVEN_COLOR = Color(0.3, 0.9, 0.4)
@@ -19,7 +18,6 @@ const GIVEN_COLOR = Color(0.3, 0.9, 0.4)
 func setup(pet_instance: Dictionary):
 	tooltip_text = GameConfig.get_pet_label(pet_instance.base_name, pet_instance.type.name)
 	icon_rect.texture = PetIconCache.get_icon(pet_instance.base_name, pet_instance.type)
-	_update_equipped_style(pet_instance.get("unique_id", -1))
 
 # 🔹 Configure le slot pour un groupe de pets identiques, avec son compteur, son cadenas s'il est verrouillé, et pour des secrets,
 # leur plus petit numéro.
@@ -36,11 +34,12 @@ func setup_grouped(pet_group: Dictionary):
 func show_rarity(pet_name: String):
 	SlotBadges.set_frame(self, GameConfig.get_rarity_color(pet_name))
 
-# 🔹 Marque un pet secret d'un cadre et d'un tampon, comme dans l'index. Un pet normal ne change pas.
+# 🔹 Marque un pet secret du cadre et du tampon de sa rareté, comme dans l'index. Un pet normal ne change pas.
 func mark_if_secret(pet_name: String):
 	if GameConfig.is_secret_pet(pet_name):
-		SlotBadges.set_frame(self, GameConfig.get_secret_color())
-		SlotBadges.add_secret_stamp(self, GameConfig.get_secret_color())
+		var rarity_name = GameConfig.get_pet_rarity(pet_name)
+		SlotBadges.set_frame(self, SlotBadges.get_frame_color(rarity_name))
+		SlotBadges.add_rarity_stamp(self, rarity_name)
 
 
 # --- Badge « NEW » ---
@@ -97,13 +96,3 @@ func _create_mark(color: Color) -> Panel:
 	mark.add_child(label)
 	add_child(mark)
 	return mark
-
-
-# --- Méthodes Internes ---
-
-# 🔹 Applique le style "équipé" si le pet fait partie de l'équipe.
-func _update_equipped_style(pet_id: int):
-	if pet_id in DataManager.equipped_pets:
-		add_theme_stylebox_override("normal", EQUIPPED_STYLE)
-	elif has_theme_stylebox_override("normal"):
-		remove_theme_stylebox_override("normal")

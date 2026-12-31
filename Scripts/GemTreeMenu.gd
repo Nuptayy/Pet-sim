@@ -122,8 +122,10 @@ func _refresh_details():
 	var effect_text = TreeTexts.get_current_effect_text(_selected_id)
 	if not effect_text.is_empty():
 		status += "\n%s" % effect_text
-	var upgrade_def = GameConfig.gem_upgrades[_selected_id]
-	%Details.show_node(TreeTexts.get_icon(_selected_id), upgrade_def.name, upgrade_def.description, status, TreeTexts.get_requirement_text(_selected_id))
+	%Details.show_node(
+		TreeTexts.get_icon(_selected_id), GameConfig.gem_upgrades[_selected_id].name, TreeTexts.get_upgrade_description(_selected_id),
+		status, TreeTexts.get_requirement_text(_selected_id)
+	)
 	if is_maxed:
 		%Details.show_purchase("Max level", false)
 		return

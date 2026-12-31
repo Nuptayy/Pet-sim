@@ -47,6 +47,8 @@ var gem_upgrades: Dictionary = {}
 var prestige: Dictionary = {}
 var rebirth: Dictionary = {}
 var achievements: Dictionary = {}
+# Paliers de la maîtrise des œufs, du plus petit au plus grand, les mêmes pour chaque œuf : {eggs, effect, value}.
+var egg_mastery: Array = []
 var relics: Dictionary = {}
 var leaderboards: Dictionary = {}
 var models: Dictionary = {}
@@ -60,6 +62,8 @@ var min_offline_seconds: int = 0
 var secret_rarity: String = ""
 var secret_power: float = 0.0
 var secret_power_step: float = 0.0
+# Chance, en %, au-delà de laquelle la luck n'aide plus un secret. 0 : le serveur ne la dit pas.
+var secret_best_chance: float = 0.0
 # Streak : œufs à ouvrir d'affilée pour avoir tout son bonus, et pause qui remet la série à zéro. Lucky Eggs : ce qui multiplie la luck
 # d'une ouverture chanceuse.
 var streak_full_eggs: int = 1
@@ -85,6 +89,7 @@ func apply(config: Dictionary) -> bool:
 	_read_prestige(config.prestige)
 	_read_rebirth(config.rebirth)
 	_read_achievements(config.get("achievements", {}))
+	_read_egg_mastery(config.get("egg_mastery", []))
 	_read_relics(config.get("relics", {}))
 	# Rangés {statistique: {name, description}}, dans l'ordre d'affichage (aucun avec un serveur plus ancien).
 	leaderboards = config.get("leaderboards", {})
@@ -108,6 +113,7 @@ func _read_constants(constants: Dictionary):
 	secret_rarity = constants.secret_rarity
 	secret_power = float(constants.secret_power)
 	secret_power_step = float(constants.secret_power_step)
+	secret_best_chance = float(constants.get("secret_best_chance", 0.0))
 	streak_full_eggs = int(constants.get("streak_full_eggs", 1))
 	streak_break_seconds = int(constants.get("streak_break_seconds", 0))
 	lucky_luck = float(constants.get("lucky_luck", 1.0))
@@ -174,12 +180,14 @@ func _read_upgrades(entries: Dictionary):
 		}
 
 # 🔹 Lit l'arbre de prestige. Un étage est la liste de ses nodes {effect, value, cost}, son mur en premier : le rang d'un node est sa place dans cette liste.
+# wait_share : part des points que coûte au plus un node décoché quand l'arbre automatique l'achète.
 func _read_prestige(entry: Dictionary):
 	prestige = {
 		"first_coins": float(entry.first_coins),
 		"first_points": int(entry.first_points),
 		"start_floors": int(entry.start_floors),
 		"nodes_per_gate": int(entry.nodes_per_gate),
+		"wait_share": float(entry.get("auto", {}).get("wait_share", 0.0)),
 		"floors": entry.floors.map(func(floor_def): return [floor_def.gate] + floor_def.nodes)
 	}
 
@@ -211,6 +219,10 @@ func _read_achievements(entries: Dictionary):
 				"title": tier.title
 			})
 		}
+
+# 🔹 Lit les paliers de la maîtrise des œufs (aucun avec un serveur plus ancien).
+func _read_egg_mastery(entries: Array):
+	egg_mastery = entries.map(func(tier): return {"eggs": int(tier.eggs), "effect": tier.effect, "value": float(tier.value)})
 
 # 🔹 Lit les relics, fabriquées avec de la poussière. levels_per_type : 0 pour une relic sans fin.
 func _read_relics(entries: Dictionary):
@@ -273,10 +285,6 @@ func get_title_text(title) -> String:
 	if title == null or title.is_empty():
 		return ""
 	return achievements[title.achievement_id].tiers[int(title.tier) - 1].title
-
-# 🔹 Retourne la couleur des pets secrets de l'index.
-func get_secret_color() -> Color:
-	return rarities[secret_rarity].color
 
 # 🔹 Retourne la rareté qui correspond à une chance de base, en pourcentage.
 func get_rarity_for_chance(chance: float) -> String:
@@ -367,15 +375,15 @@ func get_upgrade_bonus(upgrade_id: String, level: int) -> float:
 
 # --- Prestige et Rebirth ---
 
-# 🔹 Retourne les points de prestige mérités en tout pour des Coins gagnés depuis le dernier rebirth. Même calcul que prestige_points sur le serveur.
-func get_prestige_points(earned_coins: float) -> int:
+# 🔹 Retourne les points de prestige mérités en tout pour des Coins gagnés depuis le dernier rebirth. boost : multiplicateur du joueur. Même calcul que prestige_points sur le serveur.
+func get_prestige_points(earned_coins: float, boost: float) -> int:
 	if earned_coins < prestige.first_coins:
 		return 0
-	return floori(prestige.first_points * sqrt(earned_coins / prestige.first_coins) + 1e-9)
+	return floori(prestige.first_points * sqrt(earned_coins / prestige.first_coins) * boost + 1e-9)
 
-# 🔹 Retourne les Coins à gagner en tout, depuis le dernier rebirth, pour mériter un nombre de points.
-func get_prestige_coins(points: int) -> float:
-	return prestige.first_coins * maxf(1.0, pow(points / float(prestige.first_points), 2.0))
+# 🔹 Retourne les Coins à gagner en tout, depuis le dernier rebirth, pour mériter un nombre de points avec un multiplicateur.
+func get_prestige_coins(points: int, boost: float) -> float:
+	return prestige.first_coins * maxf(1.0, pow(points / (prestige.first_points * boost), 2.0))
 
 # 🔹 Retourne un node de l'arbre de prestige : étage à partir de 1 ; rang à partir de 1, ou 0 pour le mur de l'étage.
 func get_prestige_node(floor_number: int, rank: int) -> Dictionary:

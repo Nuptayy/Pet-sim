@@ -11,6 +11,7 @@ extends Control
 
 # 🔹 Initialise le menu principal et connecte les boutons (les gains passifs continuent pendant le menu).
 func _ready():
+	Backend.set_in_menu(true)
 	options_menu.hide()
 	account_menu.hide()
 	%StartButton.pressed.connect(_on_play_game_pressed)

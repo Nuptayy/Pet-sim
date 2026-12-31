@@ -9,6 +9,7 @@ const AUTO_HATCH_RECAP_SCENE = preload("res://Scenes/AutoHatchRecap.tscn")
 const TOAST_VISIBLE_DURATION = 1.5
 const TOAST_SECONDS_PER_LETTER = 0.045
 const TOAST_BACKGROUND = Color(0.0, 0.0, 0.0, 0.8)
+const TOAST_BOTTOM = 130.0
 const RESUMED_MESSAGE = "Update complete: you're back where you left off."
 const RECAP_NAME = "AutoHatchRecap"
 const TOAST_FADE_DURATION = 0.5
@@ -38,6 +39,8 @@ var _toast_label: Label
 var _toast_tween: Tween
 var _toast_frame: int = -1
 var _is_changing_language: bool = false
+# Ce qui était ouvert au premier clic d'un double-clic.
+var _clicked_screens: Array = []
 
 
 # --- Fonctions du Cycle de Vie Godot ---
@@ -51,6 +54,7 @@ func _ready():
 	pause_menu.continue_game.connect(toggle_pause_menu)
 	pause_menu.return_to_main_menu.connect(on_return_to_main_menu)
 	hatching_screen.hatch_requested.connect(on_hatch_requested)
+	hatching_screen.auto_delete_requested.connect(_open_auto_delete)
 	inventory_screen.close_requested.connect(func(): set_game_state("hatching"))
 	hatching_screen.get_node("%InventoryButton").pressed.connect(_toggle_inventory)
 	hatching_screen.get_node("%GemTreeButton").pressed.connect(_open_menu.bind(gem_tree_menu))
@@ -95,6 +99,7 @@ func _ready():
 	if not Activity.get_current().is_empty():
 		_resume(Activity.get_current())
 		Activity.forget()
+	Backend.set_in_menu(false)
 	# Un trade commencé pendant que le joueur était au menu principal.
 	DataManager.trade_changed.emit()
 
@@ -104,6 +109,9 @@ func _process(_delta: float):
 
 # 🔹 Gère les entrées clavier globales du joueur (menu, inventaire, raccourcis), sauf pendant une coupure du serveur.
 func _input(event: InputEvent):
+	if _is_stray_click(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not Backend.get_connection_trouble().is_empty():
 		return
 	if event.is_action_pressed("pause"):
@@ -249,9 +257,24 @@ func _open_menu(menu: Control):
 	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
 		menu.show()
 
+# 🔹 Ouvre l'auto-delete d'un œuf, avec la même règle que les autres menus.
+func _open_auto_delete(egg_name: String):
+	if not hatching_logic.is_hatching and not hatching_logic.auto_hatch_enabled:
+		hatching_screen.auto_delete_menu.open_for_egg(egg_name)
+
 # 🔹 Retourne les menus ouverts, de celui du fond à celui de devant : les nœuds d'un groupe sont dans l'ordre où ils se dessinent.
 func _get_open_menus() -> Array:
 	return get_tree().get_nodes_in_group(OverlayMenu.GROUP).filter(func(menu): return menu.is_visible_in_tree())
+
+# 🔹 Indique si c'est le deuxième clic d'un double-clic dont le premier vient d'ouvrir ou de fermer un écran. Il tomberait sur ce qui
+# est apparu dessous, sans que le joueur l'ait visé : un node de l'arbre, par exemple, qui s'achète d'un double-clic.
+func _is_stray_click(event: InputEvent) -> bool:
+	if not event is InputEventMouseButton or not event.pressed:
+		return false
+	var screens = _get_open_menus() + [inventory_screen.visible]
+	if not event.double_click:
+		_clicked_screens = screens
+	return screens != _clicked_screens
 
 
 # --- Fonctions de Rappel (Signal Callbacks) ---
@@ -286,15 +309,15 @@ func _on_one_second_tick():
 		hatching_logic.prestige_if_ready()
 
 # 🔹 Le joueur vient de changer de langue : refait tous les écrans, et le remet où il était. L'ouverture qui se joue est déjà faite, et
-# celle que le serveur prépare arrive d'abord : elle compte aussi dans le récap.
+# celle que le serveur prépare arrive d'abord, comme un prestige automatique : ils comptent aussi dans le récap.
 func _on_language_changed():
 	if _is_changing_language:
 		return
 	_is_changing_language = true
-	while is_instance_valid(hatching_logic) and hatching_logic.is_waiting_for_eggs:
+	while is_instance_valid(hatching_logic) and (hatching_logic.is_waiting_for_eggs or hatching_logic.is_prestiging):
 		await get_tree().process_frame
-	if not is_instance_valid(hatching_logic):
-		return # le joueur est parti au menu principal entre-temps
+	if not is_instance_valid(hatching_logic) or not is_inside_tree() or Backend.is_update_pending():
+		return # le joueur est parti au menu principal, ou le jeu va se recharger : il a déjà retenu où le remettre
 	Activity.remember(get_activity().merged({"hatch": {}, "is_new_language": true}, true))
 	hatching_logic.free()
 	get_tree().reload_current_scene()
@@ -355,10 +378,9 @@ func set_subviewport_rendering(parent_node: Node, is_enabled: bool):
 func _update_index_button_notification():
 	index_notification_badge.visible = DataManager.has_index_reward_to_claim()
 
-# 🔹 Affiche la notification du bouton des succès si une récompense attend. Un serveur plus ancien n'a pas de succès : pas de bouton.
+# 🔹 Affiche la notification du bouton des succès si une récompense attend, dans l'un ou l'autre de ses onglets.
 func _update_achievements_button():
-	hatching_screen.get_node("%AchievementsButton").visible = DataManager.has_achievements
-	hatching_screen.get_node("%AchievementsBadge").visible = not DataManager.ready_tiers.is_empty()
+	hatching_screen.get_node("%AchievementsBadge").visible = not (DataManager.ready_tiers.is_empty() and DataManager.ready_mastery.is_empty())
 
 
 # 🔹 Montre le bouton des trades dès que le serveur en parle, avec un « ! » si une invitation attend.
@@ -394,14 +416,16 @@ func _create_toast():
 	_toast_label.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	# Une deuxième ligne pousse la première vers le haut, sans recouvrir les menus du dessous.
 	_toast_label.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_toast_label.offset_top = 130.0
-	_toast_label.offset_bottom = 130.0
 
 # 🔹 Affiche un message court qui disparaît tout seul, plus tard s'il est long à lire. Deux messages de la même image s'affichent l'un sous l'autre.
 func _show_toast(text: String):
 	var frame = Engine.get_process_frames()
 	_toast_label.text = "%s\n%s" % [_toast_label.text, text] if frame == _toast_frame else text
 	_toast_frame = frame
+	# Au-delà de deux lignes, le message descend au lieu de sortir par le haut de l'écran.
+	var bottom = maxf(TOAST_BOTTOM, _toast_label.get_minimum_size().y)
+	_toast_label.offset_top = bottom
+	_toast_label.offset_bottom = bottom
 	_toast_label.modulate.a = 1.0
 	if _toast_tween:
 		_toast_tween.kill()

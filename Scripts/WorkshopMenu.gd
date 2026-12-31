@@ -22,6 +22,7 @@ func _ready():
 		list.add_child(row)
 		row.setup(relic_id)
 		row.upgrade_requested.connect(_on_upgrade_requested)
+		row.auto_toggled.connect(_on_auto_toggled)
 		_rows.append(row)
 	%EndlessTitle.visible = %EndlessList.get_child_count() > 0
 	visibility_changed.connect(_on_visibility_changed)
@@ -49,6 +50,14 @@ func _on_upgrade_requested(relic_id: String, to_max: bool):
 	_refresh()
 	if result.ok:
 		_announce(relic_id, old_level, int(result.level))
+
+# 🔹 Coche ou décoche une relic pour l'achat automatique, le menu bloqué jusqu'à la réponse du serveur. S'il refuse, la case revient.
+func _on_auto_toggled(relic_id: String, is_wanted: bool):
+	_is_waiting = true
+	_refresh()
+	await Backend.set_relic_choice(relic_id, is_wanted)
+	_is_waiting = false
+	_refresh()
 
 
 # --- Méthodes Internes ---

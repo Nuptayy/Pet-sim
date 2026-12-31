@@ -1,13 +1,7 @@
 [gd_scene load_steps=3 format=3 uid="uid://803rb821f540"]
 
 [ext_resource type="Script" uid="uid://cb4fp2sadifmb" path="res://Scripts/OptionsMenu.gd" id="1_jrbyj"]
-
-[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_notice"]
-bg_color = Color(0.9, 0.55, 0.1, 1)
-corner_radius_top_left = 12
-corner_radius_top_right = 12
-corner_radius_bottom_right = 12
-corner_radius_bottom_left = 12
+[ext_resource type="PackedScene" path="res://Scenes/LuckSetting.tscn" id="2_luck"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 content_margin_left = 15.0
@@ -115,52 +109,14 @@ and you no longer show up in the list of online players.
 You still appear on the leaderboards."
 text = "Private mode"
 
-[node name="LuckSettings" type="HBoxContainer" parent="VBoxContainer"]
+[node name="LuckSetting" parent="VBoxContainer" instance=ExtResource("2_luck")]
 unique_name_in_owner = true
 layout_mode = 2
-tooltip_text = "How much of your luck bonuses is used to hatch eggs.
-With a lot of luck, common pets disappear from the eggs:
-lower this setting to find them again."
 
-[node name="Label" type="Label" parent="VBoxContainer/LuckSettings"]
-layout_mode = 2
-text = "Luck used"
-
-[node name="LuckSlider" type="HSlider" parent="VBoxContainer/LuckSettings"]
+[node name="TypeLuckSetting" parent="VBoxContainer" instance=ExtResource("2_luck")]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 0)
 layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 4
-mouse_filter = 1
-value = 100.0
-
-[node name="LuckValueLabel" type="Label" parent="VBoxContainer/LuckSettings"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(130, 0)
-layout_mode = 2
-text = "100%"
-horizontal_alignment = 2
-
-[node name="LuckNotice" type="Label" parent="VBoxContainer/LuckSettings"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(24, 24)
-layout_mode = 2
-size_flags_vertical = 4
-tooltip_text = "This setting also counts while the game is closed!
-Eggs hatched offline use the luck chosen here:
-remember to raise it before you leave."
-mouse_filter = 0
-theme_override_font_sizes/font_size = 15
-theme_override_styles/normal = SubResource("StyleBoxFlat_notice")
-text = "!"
-horizontal_alignment = 1
-vertical_alignment = 1
-
-[node name="LuckTimer" type="Timer" parent="."]
-unique_name_in_owner = true
-wait_time = 0.4
-one_shot = true
+is_type_luck = true
 
 [node name="HSeparator4" type="HSeparator" parent="VBoxContainer"]
 layout_mode = 2

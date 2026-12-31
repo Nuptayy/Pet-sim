@@ -106,6 +106,15 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
+[node name="TypeLuckTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Type luck:"
+
+[node name="TypeLuckLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "x1.0"
+
 [node name="Label7" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2
 text = "Hatch speed:"
@@ -168,6 +177,24 @@ text = "Gems per second:"
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+
+[node name="DustBoostTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Dust multiplier:"
+
+[node name="DustBoostLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "x1.0"
+
+[node name="OfflineShareTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+layout_mode = 2
+text = "Offline earnings:"
+
+[node name="OfflineShareLabel" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0%"
 
 [node name="PrestigesTitle" type="Label" parent="MarginContainer/VBoxContainer/StatsGrid"]
 layout_mode = 2

@@ -4,7 +4,7 @@
 [ext_resource type="Texture2D" path="res://Assets/UI/tree/prestige.svg" id="2_star"]
 
 [node name="PrestigeButton" type="Button"]
-custom_minimum_size = Vector2(300, 92)
+custom_minimum_size = Vector2(340, 92)
 script = ExtResource("1_button")
 
 [node name="HBoxContainer" type="HBoxContainer" parent="."]

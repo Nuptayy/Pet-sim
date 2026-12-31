@@ -1,0 +1,80 @@
+[gd_scene load_steps=7 format=3 uid="uid://b058i2nynu72x"]
+
+[ext_resource type="Script" uid="uid://bct50f5svsmhq" path="res://Scripts/PetFilterRow.gd" id="1_6fni4"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kept"]
+content_margin_left = 8.0
+content_margin_right = 10.0
+bg_color = Color(0.25, 0.25, 0.25, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_kept_hover"]
+content_margin_left = 8.0
+content_margin_right = 10.0
+bg_color = Color(0.32, 0.32, 0.32, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deleted"]
+content_margin_left = 8.0
+content_margin_right = 10.0
+bg_color = Color(0.5, 0.16, 0.16, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_deleted_hover"]
+content_margin_left = 8.0
+content_margin_right = 10.0
+bg_color = Color(0.6, 0.2, 0.2, 1)
+corner_radius_top_left = 5
+corner_radius_top_right = 5
+corner_radius_bottom_right = 5
+corner_radius_bottom_left = 5
+
+[sub_resource type="Theme" id="Theme_boxes"]
+CheckBox/styles/hover = SubResource("StyleBoxFlat_kept_hover")
+CheckBox/styles/hover_pressed = SubResource("StyleBoxFlat_deleted_hover")
+CheckBox/styles/normal = SubResource("StyleBoxFlat_kept")
+CheckBox/styles/pressed = SubResource("StyleBoxFlat_deleted")
+
+[node name="PetFilterRow" type="HBoxContainer"]
+theme = SubResource("Theme_boxes")
+theme_override_constants/separation = 12
+script = ExtResource("1_6fni4")
+
+[node name="PetIcon" type="TextureRect" parent="."]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(64, 64)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="NameBox" type="VBoxContainer" parent="."]
+custom_minimum_size = Vector2(170, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 0
+
+[node name="NameLabel" type="Label" parent="NameBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+
+[node name="RarityLabel" type="Label" parent="NameBox"]
+unique_name_in_owner = true
+modulate = Color(1, 1, 1, 0.6)
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+
+[node name="AllCheckbox" type="CheckBox" parent="."]
+unique_name_in_owner = true
+layout_mode = 2
+text = "All"
